@@ -35,7 +35,8 @@ export class OrganizationMembersService {
   ) {}
 
   /** The active membership for this account in this organization, if any. */
-  findMembership(userId: string, organizationId: string): Promise<OrganizationMember | null> {
+  async findMembership(userId: string, organizationId: string): Promise<OrganizationMember | null> {
+    if (!userId || !organizationId) return null;
     return this.memberRepository.findOne({
       where: { userId, organizationId, isActive: true },
     });
@@ -343,8 +344,28 @@ export class OrganizationMembersService {
     if (!membership) return null;
     // Saving someone with the role they already have is not a promotion.
     if (membership.role !== role) await this.assertRoleAllowed(organizationId, role);
+    // Permissions follow role_id, not the enum. Leaving the old row in place when only
+    // the enum changed kept the person on their previous role's permissions, so the
+    // organization's own row for the new role is looked up when none was given.
+    if (roleId !== undefined) {
+      membership.roleId = roleId;
+    } else if (membership.role !== role || !membership.roleId) {
+      membership.roleId = await this.findRoleFor(organizationId, role);
+    }
     membership.role = role;
-    if (roleId !== undefined) membership.roleId = roleId;
+    return this.memberRepository.save(membership);
+  }
+
+  /**
+   * Switch someone's membership in one organization off or back on, leaving the
+   * account and every other membership alone. Only accepted memberships move: a
+   * pending invitation is inactive because it has not been answered, and switching
+   * it "on" would accept it on the invitee's behalf.
+   */
+  async setMembershipActive(userId: string, organizationId: string, isActive: boolean): Promise<OrganizationMember | null> {
+    const membership = await this.memberRepository.findOne({ where: { userId, organizationId } });
+    if (!membership || membership.status !== MembershipStatus.ACCEPTED) return null;
+    membership.isActive = isActive;
     return this.memberRepository.save(membership);
   }
 
@@ -469,7 +490,10 @@ export class OrganizationMembersService {
   }
 
   /** The organization row for a membership, for building a login response. */
-  findOrganization(organizationId: string): Promise<Organization | null> {
+  async findOrganization(organizationId: string): Promise<Organization | null> {
+    // `where: { id: undefined }` matches every row in TypeORM, so a missing id would
+    // hand back whichever organization the database returned first.
+    if (!organizationId) return null;
     return this.organizationRepository.findOne({ where: { id: organizationId } });
   }
 }

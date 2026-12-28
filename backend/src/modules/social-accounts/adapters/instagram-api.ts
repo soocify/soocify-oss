@@ -102,9 +102,10 @@ export async function createMediaContainer(
   caption: string | undefined,
   accessToken: string,
   options: { isCarouselItem?: boolean; isStory?: boolean; coverUrl?: string } = {},
+  baseUrl: string = INSTAGRAM_GRAPH_URL,
 ): Promise<string> {
   const response = await axios.post(
-    `${INSTAGRAM_GRAPH_URL}/${igUserId}/media`,
+    `${baseUrl}/${igUserId}/media`,
     buildContainerBody(mediaUrl, caption, accessToken, options),
   );
   return response.data.id;
@@ -115,6 +116,7 @@ export async function createCarouselContainer(
   mediaUrls: string[],
   caption: string | undefined,
   accessToken: string,
+  baseUrl: string = INSTAGRAM_GRAPH_URL,
 ): Promise<string> {
   const childIds: string[] = [];
 
@@ -122,12 +124,12 @@ export async function createCarouselContainer(
   for (const url of mediaUrls) {
     const childId = await createMediaContainer(igUserId, url, undefined, accessToken, {
       isCarouselItem: true,
-    });
-    await waitForContainerReady(childId, accessToken);
+    }, baseUrl);
+    await waitForContainerReady(childId, accessToken, {}, baseUrl);
     childIds.push(childId);
   }
 
-  const response = await axios.post(`${INSTAGRAM_GRAPH_URL}/${igUserId}/media`, {
+  const response = await axios.post(`${baseUrl}/${igUserId}/media`, {
     media_type: 'CAROUSEL',
     children: childIds.join(','),
     caption,
@@ -147,11 +149,12 @@ export async function waitForContainerReady(
   containerId: string,
   accessToken: string,
   { timeoutMs = 5 * 60 * 1000, intervalMs = 3000 }: { timeoutMs?: number; intervalMs?: number } = {},
+  baseUrl: string = INSTAGRAM_GRAPH_URL,
 ): Promise<void> {
   const deadline = Date.now() + timeoutMs;
 
   while (Date.now() < deadline) {
-    const response = await axios.get(`${INSTAGRAM_GRAPH_URL}/${containerId}`, {
+    const response = await axios.get(`${baseUrl}/${containerId}`, {
       params: { fields: 'status_code,status', access_token: accessToken },
     });
 
@@ -177,8 +180,9 @@ export async function publishContainer(
   igUserId: string,
   containerId: string,
   accessToken: string,
+  baseUrl: string = INSTAGRAM_GRAPH_URL,
 ): Promise<string> {
-  const response = await axios.post(`${INSTAGRAM_GRAPH_URL}/${igUserId}/media_publish`, {
+  const response = await axios.post(`${baseUrl}/${igUserId}/media_publish`, {
     creation_id: containerId,
     access_token: accessToken,
   });
@@ -194,9 +198,10 @@ export async function publishContainer(
 export async function getPermalink(
   mediaId: string,
   accessToken: string,
+  baseUrl: string = INSTAGRAM_GRAPH_URL,
 ): Promise<string | undefined> {
   try {
-    const response = await axios.get(`${INSTAGRAM_GRAPH_URL}/${mediaId}`, {
+    const response = await axios.get(`${baseUrl}/${mediaId}`, {
       params: { fields: 'permalink', access_token: accessToken },
     });
     return response.data.permalink;
@@ -214,6 +219,7 @@ export async function publishToInstagram(
   caption: string | undefined,
   accessToken: string,
   options: { isStory?: boolean; coverUrl?: string } = {},
+  baseUrl: string = INSTAGRAM_GRAPH_URL,
 ): Promise<{ mediaId: string; permalink?: string }> {
   if (!mediaUrls || mediaUrls.length === 0) {
     throw new Error('Instagram requires at least one image or video');
@@ -221,13 +227,13 @@ export async function publishToInstagram(
 
   const containerId =
     mediaUrls.length === 1
-      ? await createMediaContainer(igUserId, mediaUrls[0], caption, accessToken, options)
-      : await createCarouselContainer(igUserId, mediaUrls, caption, accessToken);
+      ? await createMediaContainer(igUserId, mediaUrls[0], caption, accessToken, options, baseUrl)
+      : await createCarouselContainer(igUserId, mediaUrls, caption, accessToken, baseUrl);
 
-  await waitForContainerReady(containerId, accessToken);
+  await waitForContainerReady(containerId, accessToken, {}, baseUrl);
 
-  const mediaId = await publishContainer(igUserId, containerId, accessToken);
-  const permalink = await getPermalink(mediaId, accessToken);
+  const mediaId = await publishContainer(igUserId, containerId, accessToken, baseUrl);
+  const permalink = await getPermalink(mediaId, accessToken, baseUrl);
 
   return { mediaId, permalink };
 }

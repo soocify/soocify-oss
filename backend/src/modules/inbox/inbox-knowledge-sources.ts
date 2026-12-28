@@ -78,7 +78,11 @@ export function resolveSources(raw: unknown, previous: KnowledgeSource[], secret
     const id = typeof r.id === 'string' && byId.has(r.id) ? r.id : randomUUID();
     let headerValue: string | null = null;
     if (headerName) {
-      if (r.headerValue === MASK || r.headerValue === undefined) headerValue = byId.get(id)?.headerValue ?? null;
+      // The saved key stays only for the same site: otherwise a changed URL would
+      // carry it to a host of the editor's choosing.
+      const prev = byId.get(id);
+      const sameOrigin = prev ? safeOrigin(prev.url) === safeOrigin(url) : false;
+      if (r.headerValue === MASK || r.headerValue === undefined) headerValue = sameOrigin ? prev?.headerValue ?? null : null;
       else if (typeof r.headerValue === 'string' && r.headerValue.trim()) headerValue = encryptSecret(r.headerValue.trim().slice(0, 2000), secret);
     }
     out.push({
@@ -91,6 +95,14 @@ export function resolveSources(raw: unknown, previous: KnowledgeSource[], secret
     });
   }
   return out;
+}
+
+function safeOrigin(url: string): string | null {
+  try {
+    return new URL(url.replace(/\{\w+\}/g, 'x')).origin;
+  } catch {
+    return null;
+  }
 }
 
 /** Stored form → what may be shown in the browser. */
@@ -147,14 +159,18 @@ export async function fetchSource(
   values: Record<string, string>,
   secret: string,
 ): Promise<{ text: string | null; error: string | null }> {
-  const url = source.url.replace(/\{(\w+)\}/g, (_, name: string) => encodeURIComponent(values[name] ?? ''));
+  // Dots alone would let a customer's words walk the path ("..") on the source's host.
+  const url = source.url.replace(/\{(\w+)\}/g, (_, name: string) =>
+    encodeURIComponent(String(values[name] ?? '').replace(/^\.+$/, '')),
+  );
   const headerValue = decryptSecret(source.headerValue, secret);
   try {
     const response = await axios.get(url, {
       ...publicFetchOptions(url),
       timeout: 6000,
       maxContentLength: MAX_BODY_BYTES,
-      maxRedirects: 2,
+      // A redirect would forward the API key header to wherever it points.
+      maxRedirects: headerValue ? 0 : 2,
       responseType: 'text',
       transformResponse: (d) => d,
       headers: {

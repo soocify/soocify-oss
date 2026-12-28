@@ -12,6 +12,7 @@ import { Repository } from 'typeorm';
 import { getErrorMessage } from '../../common/utils';
 import { MailService } from '../mail/mail.service';
 import { User } from '../users/entities/user.entity';
+import { UserSession } from '../users/entities/user-session.entity';
 import { Role } from '../permissions/entities/role.entity';
 import { assertCanGrantRole } from '../../common/authorization/role-rank';
 import { MembershipStatus, OrganizationMember } from './entities/organization-member.entity';
@@ -70,7 +71,13 @@ export class InvitationsService {
     // A deleted account counts as no account: its password was wiped, so "accept with
     // your existing login" could only end at a sign-in that fails. Invited as a new
     // address instead, they choose a password and the account is revived on accepting.
-    const existingUser = await this.userRepository.findOne({ where: { email, isDeleted: false } });
+    //
+    // So does an account nobody has proved the address of. Anyone can type an address
+    // into a signup form; attaching the invitation to that account would let whoever
+    // typed it accept on the real owner's behalf. Invited as a new address, the
+    // person who opens the emailed link claims it (see acceptAsNewUser).
+    const foundUser = await this.userRepository.findOne({ where: { email, isDeleted: false } });
+    const existingUser = foundUser?.isVerified ? foundUser : null;
 
     // The chosen role wins. Looking it up from the enum instead is only a fallback for
     // callers that send no id, and it cannot tell a custom role from the built-in one
@@ -231,6 +238,9 @@ export class InvitationsService {
       }
 
       if (owner && owner.email.toLowerCase() === (invitation.invitedEmail || owner.email).toLowerCase()) {
+        if (!owner.isVerified) {
+          await this.claimUnverifiedAccount(owner, details);
+        }
         const finished = await this.members.respondToInvitation(invitation, true);
         await this.notifyInviter(invitation, true);
 
@@ -265,6 +275,12 @@ export class InvitationsService {
     }
 
     if (alreadyRegistered) {
+      // An account nobody proved the address of may have been made by someone else
+      // entirely. Whoever holds this link does control the inbox, so the account
+      // becomes theirs, starting from the details they give now.
+      if (!alreadyRegistered.isVerified) {
+        await this.claimUnverifiedAccount(alreadyRegistered, details);
+      }
       await this.members.claimInvitation(invitation, alreadyRegistered.id);
       const updated = await this.members.respondToInvitation(invitation, true);
       await this.notifyInviter(invitation, true);
@@ -322,6 +338,43 @@ export class InvitationsService {
       homeOrganizationId: user.organizationId,
       invitation,
     });
+  }
+
+  /**
+   * Hand an unverified account to the person who has just proved the address by
+   * opening the invitation sent to it. Everything set up before that proof — the
+   * password, two-factor, any signed-in device — could belong to someone who only
+   * typed the address, so it is replaced or revoked (as Google sign-in does).
+   */
+  private async claimUnverifiedAccount(
+    user: User,
+    details: { firstName: string; lastName: string; password: string },
+  ): Promise<void> {
+    const firstName = (details.firstName || '').trim();
+    const lastName = (details.lastName || '').trim();
+    if (!firstName || !lastName) {
+      throw new BadRequestException('Please give your first and last name');
+    }
+    if (!details.password || details.password.length < 8) {
+      throw new BadRequestException('Choose a password of at least 8 characters');
+    }
+
+    user.firstName = firstName;
+    user.lastName = lastName;
+    user.passwordHash = details.password; // hashed by the entity hook
+    user.isVerified = true;
+    user.mustChangePassword = false;
+    user.invitationExpiresAt = null;
+    user.twoFactorEnabled = false;
+    user.twoFactorSecret = null;
+    user.twoFactorRecoveryCodes = null;
+    user.twoFactorFailedAttempts = 0;
+    user.twoFactorLockedUntil = null;
+    user.resetToken = null;
+    user.resetTokenExpires = null;
+    await this.userRepository.save(user);
+
+    await this.userRepository.manager.delete(UserSession, { userId: user.id });
   }
 
   /** A role row, but only if it really belongs to this organization. */
@@ -411,7 +464,9 @@ export class InvitationsService {
       email: invitation.user?.email ?? invitation.invitedEmail ?? null,
       // Whether accepting needs an account to be created first.
       // A deleted account has no password left, so it signs up again too.
-      needsAccount: !invitation.userId || Boolean(invitation.user?.isDeleted),
+      // So does an unverified one: accepting claims it with the details given then.
+      needsAccount:
+        !invitation.userId || Boolean(invitation.user?.isDeleted) || invitation.user?.isVerified === false,
     };
   }
 
@@ -425,7 +480,9 @@ export class InvitationsService {
 
     // Accepting into an account nobody can sign in to would only end at "invalid
     // credentials". The accept page offers the create-account form instead.
-    if (accepted && invitation.user?.isDeleted) {
+    // The same for an account nobody has proved the address of: accepting must go
+    // through the create-account form, which claims the account for the link holder.
+    if (accepted && invitation.user && (invitation.user.isDeleted || !invitation.user.isVerified)) {
       throw new BadRequestException('Create your account to accept this invitation.');
     }
 

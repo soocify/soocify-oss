@@ -4,7 +4,10 @@ import {
   ConflictException,
   BadRequestException,
   Logger,
+  UnauthorizedException,
 } from '@nestjs/common';
+import { UserSession } from './entities/user-session.entity';
+import { sessionTokenCandidates } from '../../common/utils/session-token.util';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, Not } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
@@ -195,8 +198,19 @@ export class UserEmailsService {
    * The swap and `users.email` move together in one transaction: a half-applied
    * change would leave somebody unable to sign in at all.
    */
-  async setPrimary(userId: string, emailId: string): Promise<UserEmail[]> {
+  async setPrimary(
+    userId: string,
+    emailId: string,
+    currentPassword?: string,
+    currentToken?: string,
+  ): Promise<UserEmail[]> {
     const row = await this.findOwned(userId, emailId);
+
+    // A stolen session must not be enough to move the account to another inbox.
+    const account = await this.userRepository.findOne({ where: { id: userId } });
+    if (!account || !currentPassword || !(await account.validatePassword(currentPassword))) {
+      throw new UnauthorizedException('Your current password is incorrect.');
+    }
 
     if (!row.isVerified) {
       throw new BadRequestException(
@@ -214,6 +228,17 @@ export class UserEmailsService {
       await manager.update(UserEmail, { id: row.id }, { isPrimary: true });
       await manager.update(User, { id: userId }, { email: row.email, isVerified: true });
     });
+
+    // Every other device is signed out: whoever else held a session no longer holds
+    // the account's address.
+    const keep = currentToken ? sessionTokenCandidates(currentToken) : [];
+    const others = this.userRepository.manager
+      .createQueryBuilder()
+      .delete()
+      .from(UserSession)
+      .where('user_id = :userId', { userId });
+    if (keep.length) others.andWhere('token NOT IN (:...keep)', { keep });
+    await others.execute();
 
     if (previous && previous.email !== row.email) {
       // The address losing the account is the one that needs to hear about it —

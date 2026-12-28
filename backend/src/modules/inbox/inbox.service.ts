@@ -18,7 +18,7 @@ import {
   SyncStatus,
   SyncTrigger,
 } from '../sync-logs/entities/channel-sync-log.entity';
-import { PlatformThread, isInboxCapable, InboxCapableAdapter, PlatformReplyResult } from './inbox-capability';
+import { InboxCapableAdapter, PlatformReplyResult, PlatformThread, isInboxCapable } from './inbox-capability';
 
 /** Sends one reply in an email conversation; threads and files it. */
 export type EmailReplySender = (
@@ -100,7 +100,12 @@ export class InboxService {
   // ---------------------------------------------------------------------------
 
   async findThreads(organizationId: string, filters: ThreadFilters = {}) {
-    const { page = 1, limit = 25 } = filters;
+    const rawPage = filters.page ?? 1;
+    const rawLimit = filters.limit ?? 25;
+    if (!Number.isInteger(rawPage) || rawPage < 1) throw new BadRequestException('page must be a positive integer');
+    if (!Number.isInteger(rawLimit) || rawLimit < 1) throw new BadRequestException('limit must be a positive integer');
+    const page = rawPage;
+    const limit = Math.min(rawLimit, 100);
 
     const query = this.threadRepository
       .createQueryBuilder('thread')
@@ -323,6 +328,9 @@ export class InboxService {
   }
 
   async setStatus(organizationId: string, threadId: string, status: InboxThreadStatus) {
+    if (!(Object.values(InboxThreadStatus) as string[]).includes(status as any)) {
+      throw new BadRequestException(`status must be one of: ${Object.values(InboxThreadStatus).join(', ')}`);
+    }
     const thread = await this.requireThread(organizationId, threadId);
     thread.status = status;
     await this.threadRepository.save(thread);
@@ -330,7 +338,28 @@ export class InboxService {
   }
 
   async assign(organizationId: string, threadId: string, userId: string | null) {
+    if (userId !== null) {
+      const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (typeof userId !== 'string' || !uuid.test(userId)) {
+        throw new BadRequestException('userId must be a user id or null');
+      }
+    }
     const thread = await this.requireThread(organizationId, threadId);
+    if (userId !== null) {
+      // Only someone who works in this organization: an outsider's name would
+      // otherwise be shown on the thread to everyone here.
+      const [member] = await this.threadRepository.manager.query(
+        `SELECT 1 FROM users u
+          WHERE u.id = $1 AND u.is_active = true
+            AND (u.organization_id = $2 OR EXISTS (
+                  SELECT 1 FROM organization_members m
+                   WHERE m.user_id = u.id AND m.organization_id = $2
+                     AND m.is_active = true AND m.status = 'accepted'))
+          LIMIT 1`,
+        [userId, organizationId],
+      );
+      if (!member) throw new BadRequestException('That person is not a member of this organization');
+    }
     thread.assignedToUserId = userId;
     await this.threadRepository.save(thread);
     return this.toThreadSummary(thread);
@@ -977,21 +1006,28 @@ export class InboxService {
       .getMany();
   }
 
-  /** The account a webhook is talking about, found by the platform's own id. */
-  async findAccountByExternalId(
-    platform: PlatformType,
-    accountId: string,
-  ): Promise<SocialAccount | null> {
-    const direct = await this.accountRepository.findOne({
+  /**
+   * Every active account a webhook is talking about, found by the platform's own id.
+   *
+   * The same Page, Instagram account or number can be connected in more than one
+   * workspace (an agency and its client). Delivering to whichever row the database
+   * happened to return first sent one tenant's messages to another; each connected
+   * workspace gets its own copy instead.
+   */
+  async findAccountsByExternalId(platform: PlatformType, accountId: string): Promise<SocialAccount[]> {
+    if (!accountId) return [];
+    const direct = await this.accountRepository.find({
       where: { platform, accountId, isActive: true },
+      order: { createdAt: 'ASC' },
     });
-    if (direct) return direct;
+    if (direct.length) return direct;
 
     return this.accountRepository
       .createQueryBuilder('account')
       .where('account.platform = :platform', { platform })
       .andWhere('account.isActive = true')
       .andWhere("account.metadata->>'id' = :accountId", { accountId })
-      .getOne();
+      .orderBy('account.createdAt', 'ASC')
+      .getMany();
   }
 }

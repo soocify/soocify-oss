@@ -6,6 +6,7 @@ import { createHmac, timingSafeEqual } from 'crypto';
 import { InboxService } from './inbox.service';
 import { PlatformAdapterFactory } from '../social-accounts/adapters/platform-adapter.factory';
 import { PlatformType } from '../../common/enums';
+import { backgroundJobsEnabled } from '../../common/utils/background-jobs';
 
 const X_API = 'https://api.x.com/2';
 
@@ -61,7 +62,7 @@ export class XWebhooksService implements OnApplicationBootstrap {
   }
 
   onApplicationBootstrap(): void {
-    if (!this.enabled) return;
+    if (!this.enabled || !backgroundJobsEnabled()) return;
     // Off the startup path: X being slow must not hold the server up.
     setTimeout(() => this.subscribeAll().catch(() => undefined), 5000);
   }

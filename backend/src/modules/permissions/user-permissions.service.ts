@@ -243,6 +243,7 @@ export class UserPermissionsService {
     organizationId: string,
     allowedPermissionIds: string[],
     actorId: string,
+    actorRole?: UserRole,
   ): Promise<{ granted: number; revoked: number; followingRole: number }> {
     const membership = await this.memberRepository.findOne({
       where: { userId, organizationId, status: MembershipStatus.ACCEPTED },
@@ -278,6 +279,25 @@ export class UserPermissionsService {
 
     const shouldAllow = new Set(allowedPermissionIds);
     const fromRole = await this.roleGrants(membership, organizationId);
+
+    // Nobody hands out access they do not hold themselves. Administrators hold every
+    // permission in their organization, so the check is for everyone else with
+    // users:manage. Access the member already has is not a grant, so a full picture
+    // sent back unchanged still saves.
+    if (actorRole && actorRole !== UserRole.ADMIN && actorRole !== UserRole.SUPER_ADMIN) {
+      const current = await this.overridesFor(userId, organizationId);
+      const actorAccess = await this.accessFor(actorId, organizationId);
+      const actorHolds = new Set(actorAccess.permissions.filter(p => p.allowed).map(p => p.id));
+      const escalations = allowedPermissionIds.filter(id => {
+        const already = current.has(id) ? current.get(id) : fromRole.has(id);
+        return !already && !actorHolds.has(id);
+      });
+      if (escalations.length) {
+        throw new ForbiddenException(
+          `You cannot give ${escalations.length === 1 ? 'a permission' : `${escalations.length} permissions`} you do not hold yourself`,
+        );
+      }
+    }
 
     const exceptions = catalogue
       .filter(permission => shouldAllow.has(permission.id) !== fromRole.has(permission.id))

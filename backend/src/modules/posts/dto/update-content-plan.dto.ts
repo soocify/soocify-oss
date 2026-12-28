@@ -40,6 +40,7 @@ export class UpdateContentPlanDto {
   @ApiPropertyOptional({
     description: 'Details about frequency',
     type: 'object',
+    additionalProperties: true,
   })
   @IsOptional()
   @IsObject()

@@ -4,6 +4,7 @@ import { ChannelSyncLog } from './entities/channel-sync-log.entity';
 import { SocialAccount } from '../social-accounts/entities/social-account.entity';
 import { SyncLogsService } from './sync-logs.service';
 import { SyncLogsController } from './sync-logs.controller';
+import { PermissionsModule } from '../permissions/permissions.module';
 
 /**
  * Global, because everything that talks to a platform has an outcome worth recording,
@@ -11,7 +12,7 @@ import { SyncLogsController } from './sync-logs.controller';
  */
 @Global()
 @Module({
-  imports: [TypeOrmModule.forFeature([ChannelSyncLog, SocialAccount])],
+  imports: [TypeOrmModule.forFeature([ChannelSyncLog, SocialAccount]), PermissionsModule],
   controllers: [SyncLogsController],
   providers: [SyncLogsService],
   exports: [SyncLogsService],

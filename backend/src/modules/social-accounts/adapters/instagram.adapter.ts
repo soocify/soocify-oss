@@ -138,6 +138,7 @@ export class InstagramAdapter extends BasePlatformAdapter implements InboxCapabl
         postData.content,
         accessToken,
         { isStory: (postData as any).isStory === true, coverUrl: postData.coverUrl },
+        instagramGraphUrlFor(account),
       );
 
       const result = this.createSuccessResult(mediaId, permalink);

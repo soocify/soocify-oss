@@ -8,10 +8,17 @@ import {
   Query,
   Body,
   UseGuards,
+  ParseUUIDPipe,
 } from '@nestjs/common';
+import { OptionalUuidPipe } from '../analytics/pipes/query-pipes';
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { ContentSourcesService } from './content-sources.service';
-import { RssFeed } from './entities/rss-feed.entity';
+import {
+  CreateFeedDto,
+  CreateHashtagSetDto,
+  UpdateFeedDto,
+  UpdateHashtagSetDto,
+} from './dto/content-sources.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RoleGuard } from '../auth/guards/role.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
@@ -33,7 +40,7 @@ export class ContentSourcesController {
   @ApiOperation({ summary: 'Saved hashtag sets, most used first' })
   listHashtags(
     @CurrentUser() user: User,
-    @Query('clientId') clientId?: string,
+    @Query('clientId', OptionalUuidPipe) clientId?: string,
   ) {
     return this.service.listHashtags(user.organizationId, clientId);
   }
@@ -54,7 +61,7 @@ export class ContentSourcesController {
   @ApiOperation({ summary: 'Save a set of hashtags' })
   createHashtags(
     @CurrentUser() user: User,
-    @Body() body: { name: string; hashtags: string[]; clientId?: string },
+    @Body() body: CreateHashtagSetDto,
   ) {
     return this.service.createHashtags(user.organizationId, body);
   }
@@ -63,22 +70,22 @@ export class ContentSourcesController {
   @RequirePermissions('hashtags:update')
   updateHashtags(
     @CurrentUser() user: User,
-    @Param('id') id: string,
-    @Body() body: { name?: string; hashtags?: string[]; clientId?: string | null },
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: UpdateHashtagSetDto,
   ) {
     return this.service.updateHashtags(user.organizationId, id, body);
   }
 
   @Delete('hashtags/:id')
   @RequirePermissions('hashtags:delete')
-  removeHashtags(@CurrentUser() user: User, @Param('id') id: string) {
+  removeHashtags(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) {
     return this.service.removeHashtags(user.organizationId, id);
   }
 
   @Post('hashtags/:id/use')
   @RequirePermissions('hashtags:read')
   @ApiOperation({ summary: 'Take a set into a post, and count the use' })
-  useHashtags(@CurrentUser() user: User, @Param('id') id: string) {
+  useHashtags(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) {
     return this.service.recordHashtagUse(user.organizationId, id);
   }
 
@@ -98,43 +105,34 @@ export class ContentSourcesController {
   @ApiResponse({ status: 400, description: 'The feed could not be read' })
   createFeed(
     @CurrentUser() user: User,
-    @Body()
-    body: {
-      name: string;
-      url: string;
-      template?: string;
-      categoryId?: string;
-      socialAccountIds?: string[];
-      maxAgeDays?: number;
-      clientId?: string;
-    },
+    @Body() body: CreateFeedDto,
   ) {
     return this.service.createFeed(user.organizationId, body);
   }
 
   @Patch('feeds/:id')
   @RequirePermissions('feeds:update')
-  updateFeed(@CurrentUser() user: User, @Param('id') id: string, @Body() body: Partial<RssFeed>) {
+  updateFeed(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string, @Body() body: UpdateFeedDto) {
     return this.service.updateFeed(user.organizationId, id, body);
   }
 
   @Delete('feeds/:id')
   @RequirePermissions('feeds:delete')
-  removeFeed(@CurrentUser() user: User, @Param('id') id: string) {
+  removeFeed(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) {
     return this.service.removeFeed(user.organizationId, id);
   }
 
   @Post('feeds/:id/import')
   @RequirePermissions('feeds:update')
   @ApiOperation({ summary: 'Check this feed now' })
-  importNow(@CurrentUser() user: User, @Param('id') id: string) {
+  importNow(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) {
     return this.service.importNow(user.organizationId, id);
   }
 
   @Get('feeds/:id/items')
   @RequirePermissions('feeds:read')
   @ApiOperation({ summary: 'What this feed has imported' })
-  feedItems(@CurrentUser() user: User, @Param('id') id: string) {
+  feedItems(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) {
     return this.service.feedItems(user.organizationId, id);
   }
 }

@@ -162,9 +162,9 @@ export class InboxWebhooksController {
 
   private async nudgeAccounts(platform: PlatformType, externalIds: Set<string>): Promise<void> {
     for (const id of externalIds) {
-      const account = await this.inboxService.findAccountByExternalId(platform, id);
-      if (account) this.inboxService.nudgeAccount(account);
-      else this.logger.debug(`${platform} webhook for unknown account ${id}; ignored`);
+      const accounts = await this.inboxService.findAccountsByExternalId(platform, id);
+      for (const account of accounts) this.inboxService.nudgeAccount(account);
+      if (!accounts.length) this.logger.debug(`${platform} webhook for unknown account ${id}; ignored`);
     }
   }
 
@@ -259,21 +259,24 @@ export class InboxWebhooksController {
 
     for (const entry of payload?.entry || []) {
       // The entry id is the Page or Instagram account the event belongs to.
-      const account = await this.inboxService.findAccountByExternalId(platform, String(entry.id));
+      const accounts = await this.inboxService.findAccountsByExternalId(platform, String(entry.id));
 
-      if (!account) {
+      if (!accounts.length) {
         this.logger.debug(`Webhook for unknown ${platform} account ${entry.id}; ignored`);
         continue;
       }
 
-      for (const change of entry.changes || []) {
-        const thread = this.commentThread(change, account.accountId);
-        if (thread) await this.inboxService.ingestThread(account, thread);
-      }
+      // One copy per workspace the account is connected in.
+      for (const account of accounts) {
+        for (const change of entry.changes || []) {
+          const thread = this.commentThread(change, account.accountId);
+          if (thread) await this.inboxService.ingestThread(account, thread);
+        }
 
-      for (const event of entry.messaging || []) {
-        const thread = this.messageThread(event, account.accountId);
-        if (thread) await this.inboxService.ingestThread(account, thread);
+        for (const event of entry.messaging || []) {
+          const thread = this.messageThread(event, account.accountId);
+          if (thread) await this.inboxService.ingestThread(account, thread);
+        }
       }
     }
   }
@@ -303,15 +306,16 @@ export class InboxWebhooksController {
         const phoneNumberId = value.metadata?.phone_number_id;
         if (!phoneNumberId) continue;
 
-        const account = await this.inboxService.findAccountByExternalId(
+        const accounts = await this.inboxService.findAccountsByExternalId(
           PlatformType.WHATSAPP,
           String(phoneNumberId),
         );
 
-        if (!account) {
+        if (!accounts.length) {
           this.logger.debug(`WhatsApp message for unknown number ${phoneNumberId}; ignored`);
           continue;
         }
+        for (const account of accounts) {
 
         // Contacts arrive alongside the messages, keyed by the sender's number.
         const contacts = new Map<string, any>(
@@ -345,6 +349,7 @@ export class InboxWebhooksController {
             ],
           });
         }
+        }
       }
     }
   }
@@ -358,9 +363,12 @@ export class InboxWebhooksController {
     const phoneNumberId = value?.metadata?.phone_number_id;
     if (!phoneNumberId || !value?.message_echoes?.length) return;
 
-    const account = await this.inboxService.findAccountByExternalId(PlatformType.WHATSAPP, String(phoneNumberId));
-    if (!account) return;
+    for (const account of await this.inboxService.findAccountsByExternalId(PlatformType.WHATSAPP, String(phoneNumberId))) {
+      await this.ingestWhatsAppEchoes(account, value, phoneNumberId);
+    }
+  }
 
+  private async ingestWhatsAppEchoes(account: any, value: any, phoneNumberId: string): Promise<void> {
     const contacts = new Map<string, any>((value.contacts || []).map((contact: any) => [contact.wa_id, contact]));
 
     for (const echo of value.message_echoes) {
@@ -399,8 +407,12 @@ export class InboxWebhooksController {
     const phoneNumberId = value?.metadata?.phone_number_id;
     if (!phoneNumberId || !value?.history?.length) return;
 
-    const account = await this.inboxService.findAccountByExternalId(PlatformType.WHATSAPP, String(phoneNumberId));
-    if (!account) return;
+    for (const account of await this.inboxService.findAccountsByExternalId(PlatformType.WHATSAPP, String(phoneNumberId))) {
+      await this.ingestWhatsAppHistory(account, value, phoneNumberId);
+    }
+  }
+
+  private async ingestWhatsAppHistory(account: any, value: any, phoneNumberId: string): Promise<void> {
     const ownNumber = String(value.metadata?.display_phone_number || '').replace(/\D/g, '');
 
     for (const chunk of value.history) {

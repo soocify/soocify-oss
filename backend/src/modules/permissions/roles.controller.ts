@@ -8,7 +8,9 @@ import {
   Put,
   Query,
   UseGuards,
+  ParseUUIDPipe,
 } from '@nestjs/common';
+import { CreateRoleDto, UpdateRoleDto } from './dto/permissions.dto';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RoleGuard } from '../auth/guards/role.guard';
@@ -50,7 +52,7 @@ export class RolesController {
   @Get(':id')
   @Roles(UserRole.SUPER_ADMIN, UserRole.ADMIN)
   @ApiOperation({ summary: 'One role, with its permissions' })
-  async get(@Param('id') id: string, @CurrentUser() user: User) {
+  async get(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: User) {
     return this.rolesService.get(id, user.organizationId);
   }
 
@@ -58,13 +60,7 @@ export class RolesController {
   @Roles(UserRole.SUPER_ADMIN, UserRole.ADMIN)
   @ApiOperation({ summary: 'Create a role with its own permissions' })
   async create(
-    @Body()
-    body: {
-      name: string;
-      description?: string;
-      baseRole?: UserRole;
-      permissionIds?: string[];
-    },
+    @Body() body: CreateRoleDto,
     @CurrentUser() user: User,
   ) {
     return this.rolesService.create(user.organizationId, user, body);
@@ -74,15 +70,8 @@ export class RolesController {
   @Roles(UserRole.SUPER_ADMIN, UserRole.ADMIN)
   @ApiOperation({ summary: 'Rename a role or change what it grants' })
   async update(
-    @Param('id') id: string,
-    @Body()
-    body: {
-      name?: string;
-      description?: string;
-      baseRole?: UserRole;
-      permissionIds?: string[];
-      isDefault?: boolean;
-    },
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: UpdateRoleDto,
     @CurrentUser() user: User,
   ) {
     return this.rolesService.update(id, user.organizationId, user, body);
@@ -92,7 +81,7 @@ export class RolesController {
   @Roles(UserRole.SUPER_ADMIN, UserRole.ADMIN)
   @ApiOperation({ summary: 'Delete a custom role, moving its holders to another' })
   async remove(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Query('replacementRoleId') replacementRoleId: string,
     @CurrentUser() user: User,
   ) {
@@ -103,8 +92,8 @@ export class RolesController {
   @Roles(UserRole.SUPER_ADMIN, UserRole.ADMIN)
   @ApiOperation({ summary: 'Give a member this role' })
   async assign(
-    @Param('id') id: string,
-    @Param('userId') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
     @CurrentUser() user: User,
   ) {
     return this.rolesService.assignToUser(userId, id, user.organizationId, user);

@@ -135,7 +135,7 @@ export class GeminiService {
     const key = await this.resolveKey();
     if (!key) {
       throw new ServiceUnavailableException(
-        'Gemini is not configured. Set GEMINI_API_KEY in the backend .env.',
+        'Gemini is not configured. Add a Gemini API key in Platform Admin → Settings, or set GEMINI_API_KEY.',
       );
     }
     return key;

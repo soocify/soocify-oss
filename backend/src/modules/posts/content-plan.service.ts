@@ -192,7 +192,7 @@ export class ContentPlanService {
     this.logger.log(`[Update Content Plan] Updated plan ${planId}`);
 
     return this.contentPlanRepository.findOne({
-      where: { id: planId },
+      where: { id: planId, organizationId },
       relations: ['client', 'createdBy', 'fulfilledByPost'],
     });
   }
@@ -241,6 +241,14 @@ export class ContentPlanService {
       throw new NotFoundException('Content plan not found');
     }
 
+    const post = await this.postRepository.findOne({
+      where: { id: postId, organizationId },
+      select: ['id'],
+    });
+    if (!post) {
+      throw new NotFoundException('Post not found');
+    }
+
     plan.isFulfilled = true;
     plan.fulfilledByPostId = postId;
     plan.fulfilledAt = new Date();
@@ -250,7 +258,7 @@ export class ContentPlanService {
     this.logger.log(`[Fulfill Content Plan] Plan ${planId} fulfilled by post ${postId}`);
 
     return this.contentPlanRepository.findOne({
-      where: { id: planId },
+      where: { id: planId, organizationId },
       relations: ['client', 'createdBy', 'fulfilledByPost'],
     });
   }

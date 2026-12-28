@@ -8,6 +8,7 @@ describe('OrganizationMembersService: roles in a creator workspace', () => {
   const service = new OrganizationMembersService(
     {
       findOne: jest.fn(async () => membership),
+      manager: { getRepository: () => ({ findOne: async () => ({ id: 'role-row' }) }) },
       create: jest.fn((row: any) => ({ ...row })),
       save,
       createQueryBuilder: () => {

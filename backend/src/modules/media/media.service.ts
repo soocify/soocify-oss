@@ -150,6 +150,10 @@ export class MediaService {
   private static readonly MAX_PRESIGNED_IMAGE_BYTES = 25 * 1024 * 1024;
   private static readonly MAX_PRESIGNED_VIDEO_BYTES = 500 * 1024 * 1024;
 
+  private static presignLimit(kind: 'image' | 'video'): number {
+    return kind === 'video' ? MediaService.MAX_PRESIGNED_VIDEO_BYTES : MediaService.MAX_PRESIGNED_IMAGE_BYTES;
+  }
+
   get storageName(): 'r2' | 'local' {
     return this.storage.name;
   }
@@ -265,11 +269,11 @@ export class MediaService {
       throw new BadRequestException('Only safe raster images (JPEG, PNG, WebP, GIF, AVIF) and videos can be uploaded this way.');
     }
 
-    if (input.sizeBytes !== undefined) {
-      const limit =
-        kind === 'video'
-          ? MediaService.MAX_PRESIGNED_VIDEO_BYTES
-          : MediaService.MAX_PRESIGNED_IMAGE_BYTES;
+    if (input.sizeBytes !== undefined && input.sizeBytes !== null) {
+      if (typeof input.sizeBytes !== 'number' || !Number.isSafeInteger(input.sizeBytes) || input.sizeBytes < 1) {
+        throw new BadRequestException('sizeBytes must be a positive whole number of bytes.');
+      }
+      const limit = MediaService.presignLimit(kind);
       if (input.sizeBytes > limit) {
         throw new BadRequestException(
           `That file is larger than the ${Math.round(limit / 1024 / 1024)}MB limit.`,
@@ -291,6 +295,7 @@ export class MediaService {
       key,
       mimeType,
       MediaService.PRESIGN_TTL_SECONDS,
+      input.sizeBytes ?? undefined,
     );
     if (!presigned) {
       throw new BadRequestException('Direct upload is not available on this deployment.');
@@ -336,6 +341,13 @@ export class MediaService {
     if (!MediaService.ALLOWED_UPLOAD_MIMES[mimeType]) {
       await this.storage.delete(key).catch(() => undefined);
       throw new BadRequestException(`Disallowed uploaded file type: ${mimeType}`);
+    }
+    // The presigned URL signs the declared size when there was one, but a URL issued
+    // without it (or by an older client) could carry anything: enforce the ceiling here.
+    const sizeLimit = MediaService.presignLimit(mimeType.startsWith('video/') ? 'video' : 'image');
+    if (!Number.isFinite(found.size) || found.size > sizeLimit) {
+      await this.storage.delete(key).catch(() => undefined);
+      throw new BadRequestException(`That file is larger than the ${Math.round(sizeLimit / 1024 / 1024)}MB limit.`);
     }
     const type: 'image' | 'video' | 'document' = mimeType.startsWith('image/')
       ? 'image'

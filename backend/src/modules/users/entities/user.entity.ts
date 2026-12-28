@@ -142,6 +142,16 @@ export class User extends BaseEntity {
   @Exclude()
   twoFactorRecoveryCodes: string[] | null;
 
+  /** Wrong 2FA codes at sign-in since the last success or lock. */
+  @Column({ type: 'int', default: 0, name: 'two_factor_failed_attempts' })
+  @Exclude()
+  twoFactorFailedAttempts: number;
+
+  /** Sign-in refuses 2FA codes for this account until then. */
+  @Column({ type: 'timestamptz', nullable: true, name: 'two_factor_locked_until' })
+  @Exclude()
+  twoFactorLockedUntil: Date | null;
+
   @Column({ type: 'int', default: 30, name: COLUMNS.SESSION_TIMEOUT_MINUTES })
   sessionTimeoutMinutes: number;
 

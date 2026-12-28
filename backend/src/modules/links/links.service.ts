@@ -4,6 +4,7 @@ import { Repository } from 'typeorm';
 import { randomBytes } from 'crypto';
 import { ShortLink } from './entities/short-link.entity';
 import { LinkSettings } from './entities/link-settings.entity';
+import { Post } from '../posts/entities/post.entity';
 
 /** What a link is being created for, used to fill the UTM templates. */
 export interface LinkContext {
@@ -107,6 +108,13 @@ export class LinksService {
     } catch (err) {
       if (err instanceof BadRequestException) throw err;
       throw new BadRequestException('Invalid URL');
+    }
+
+    if (input.postId) {
+      const owned = await this.linkRepository.manager
+        .getRepository(Post)
+        .exist({ where: { id: input.postId, organizationId } });
+      if (!owned) throw new NotFoundException('Post not found');
     }
 
     const settings = await this.getSettings(organizationId);

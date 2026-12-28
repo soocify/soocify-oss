@@ -30,7 +30,7 @@ describe('X webhooks', () => {
 describe('Threads webhook', () => {
   function make() {
     const inbox = {
-      findAccountByExternalId: jest.fn().mockResolvedValue({ id: 'acc1', platform: 'threads' }),
+      findAccountsByExternalId: jest.fn().mockResolvedValue([{ id: 'acc1', platform: 'threads' }]),
       nudgeAccount: jest.fn(),
     };
     const ctrl = new InboxWebhooksController(inbox as any, config({ THREADS_APP_SECRET: 'ts' }), {} as any, {} as any);
@@ -43,8 +43,19 @@ describe('Threads webhook', () => {
     const { ctrl, inbox } = make();
     const sig = 'sha256=' + createHmac('sha256', 'ts').update(raw).digest('hex');
     await ctrl.receiveThreads({ rawBody: raw } as any, sig, payload);
-    expect(inbox.findAccountByExternalId).toHaveBeenCalledWith('threads', '777');
+    expect(inbox.findAccountsByExternalId).toHaveBeenCalledWith('threads', '777');
     expect(inbox.nudgeAccount).toHaveBeenCalledTimes(1);
+  });
+
+  it('nudges every workspace the account is connected in', async () => {
+    const { ctrl, inbox } = make();
+    inbox.findAccountsByExternalId.mockResolvedValue([
+      { id: 'acc1', platform: 'threads' },
+      { id: 'acc2', platform: 'threads' },
+    ]);
+    const sig = 'sha256=' + createHmac('sha256', 'ts').update(raw).digest('hex');
+    await ctrl.receiveThreads({ rawBody: raw } as any, sig, payload);
+    expect(inbox.nudgeAccount).toHaveBeenCalledTimes(2);
   });
 
   it('refuses a delivery with a wrong signature', async () => {

@@ -1,5 +1,5 @@
-import { headerText } from '../../../common/utils/header-text';
-import { publicFetchOptions } from '../../../common/utils/public-fetch';
+import { BadRequestException } from '@nestjs/common';
+import { PrivateAddressError, publicFetchOptions } from '../../../common/utils/public-fetch';
 import { Injectable, Optional } from '@nestjs/common';
 import axios, { AxiosRequestConfig, AxiosResponse } from 'axios';
 import { BasePlatformAdapter } from './base-platform.adapter';
@@ -27,6 +27,23 @@ import { BlueskyOAuthMetadata, BlueskyOAuthService } from './bluesky-oauth.servi
 
 const DEFAULT_PDS = 'https://bsky.social';
 const DEFAULT_VIDEO_SERVICE_URL = 'https://video.bsky.app';
+
+/** A PDS address from the user (or their DID document), reduced to an https origin. */
+export function safeServiceUrl(raw: unknown): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(String(raw || '').trim());
+  } catch {
+    throw new BadRequestException('The Bluesky server address is not a valid URL.');
+  }
+  if (parsed.protocol !== 'https:') {
+    throw new BadRequestException('The Bluesky server address must start with https://');
+  }
+  if (parsed.username || parsed.password) {
+    throw new BadRequestException('The Bluesky server address cannot contain credentials.');
+  }
+  return parsed.origin;
+}
 const VIDEO_MAX_BYTES = 300 * 1024 * 1024; // 300 MB per app.bsky.embed.video lexicon
 
 /**
@@ -52,11 +69,7 @@ export class BlueskyAdapter extends BasePlatformAdapter implements InboxCapableA
   }
 
   private serviceUrl(account?: Partial<SocialAccount>): string {
-    return (
-      account?.metadata?.serviceUrl ||
-      process.env.BLUESKY_SERVICE_URL ||
-      DEFAULT_PDS
-    ).replace(/\/+$/, '');
+    return safeServiceUrl(account?.metadata?.serviceUrl || process.env.BLUESKY_SERVICE_URL || DEFAULT_PDS);
   }
 
   private isOAuthAccount(account?: Partial<SocialAccount>): boolean {
@@ -76,6 +89,7 @@ export class BlueskyAdapter extends BasePlatformAdapter implements InboxCapableA
     if (!this.isOAuthAccount(account)) {
       return axios.request<T>({
         ...config,
+        ...publicFetchOptions(config.url),
         headers: {
           ...(config.headers || {}),
           Authorization: `Bearer ${accessToken}`,
@@ -107,11 +121,9 @@ export class BlueskyAdapter extends BasePlatformAdapter implements InboxCapableA
       // AT Protocol OAuth Quick Connect flow
       if (oauthData.metadata?.authType === 'oauth' && oauthData.accessToken) {
         const did = oauthData.metadata?.did as string;
-        const serviceUrl = (
-          oauthData.metadata?.serviceUrl ||
-          process.env.BLUESKY_SERVICE_URL ||
-          DEFAULT_PDS
-        ).replace(/\/+$/, '');
+        const serviceUrl = safeServiceUrl(
+          oauthData.metadata?.serviceUrl || process.env.BLUESKY_SERVICE_URL || DEFAULT_PDS,
+        );
         const oauth = oauthData.metadata?.oauth as BlueskyOAuthMetadata;
 
         if (!did || !oauth?.dpopPrivateJwk || !oauth?.dpopPublicJwk) {
@@ -172,11 +184,9 @@ export class BlueskyAdapter extends BasePlatformAdapter implements InboxCapableA
       // Manual / legacy App Password connect flow
       const identifier = oauthData.metadata?.identifier || oauthData.accountName;
       const appPassword = oauthData.metadata?.appPassword;
-      const serviceUrl = (
-        oauthData.metadata?.serviceUrl ||
-        process.env.BLUESKY_SERVICE_URL ||
-        DEFAULT_PDS
-      ).replace(/\/+$/, '');
+      const serviceUrl = safeServiceUrl(
+        oauthData.metadata?.serviceUrl || process.env.BLUESKY_SERVICE_URL || DEFAULT_PDS,
+      );
 
       if (!identifier || !appPassword) {
         throw new Error(
@@ -222,10 +232,17 @@ export class BlueskyAdapter extends BasePlatformAdapter implements InboxCapableA
           displayName: profile.displayName,
         },
       };
-    } catch (error) {
+    } catch (error: any) {
+      // A refused (private or non-https) server address is the caller's mistake.
+      if (error instanceof PrivateAddressError || error?.code === 'EPRIVATEADDR' || error instanceof BadRequestException) {
+        throw error;
+      }
       const apiError = extractApiError(error, 'bluesky');
       this.logger.error(`Bluesky connection failed: ${apiError.message}`);
-      throw new Error(apiError.message);
+      // Keep the status so the caller can tell refused credentials from an outage.
+      throw Object.assign(new Error(apiError.message), {
+        response: error?.response ? { status: error.response.status } : undefined,
+      });
     }
   }
 
@@ -465,7 +482,7 @@ export class BlueskyAdapter extends BasePlatformAdapter implements InboxCapableA
           url: `${serviceUrl}/xrpc/app.bsky.actor.getProfile`,
           params,
         })
-      : await axios.get(`${serviceUrl}/xrpc/app.bsky.actor.getProfile`, { params });
+      : await axios.get(`${serviceUrl}/xrpc/app.bsky.actor.getProfile`, { ...publicFetchOptions(serviceUrl), params });
 
     const profile = response.data;
     return {
@@ -495,7 +512,7 @@ export class BlueskyAdapter extends BasePlatformAdapter implements InboxCapableA
           url: `${serviceUrl}/xrpc/app.bsky.feed.getAuthorFeed`,
           params,
         })
-      : await axios.get(`${serviceUrl}/xrpc/app.bsky.feed.getAuthorFeed`, { params });
+      : await axios.get(`${serviceUrl}/xrpc/app.bsky.feed.getAuthorFeed`, { ...publicFetchOptions(serviceUrl), params });
 
     return (response.data?.feed || [])
       .map((item: any) => item.post)
@@ -630,7 +647,7 @@ export class BlueskyAdapter extends BasePlatformAdapter implements InboxCapableA
     } else {
       const download = await axios.get(mediaUrl, { ...publicFetchOptions(mediaUrl),  responseType: 'arraybuffer' });
       videoBytes = Buffer.from(download.data);
-      contentType = this.resolveVideoMimeType(headerText(download.headers?.['content-type']), mediaUrl);
+      contentType = this.resolveVideoMimeType(String(download.headers?.['content-type'] ?? '') || undefined, mediaUrl);
     }
 
     if (!videoBytes.length) {
@@ -743,6 +760,7 @@ export class BlueskyAdapter extends BasePlatformAdapter implements InboxCapableA
     accessToken: string,
   ): Promise<Record<string, any>> {
     const response = await axios.get(`${serviceUrl}/xrpc/app.bsky.actor.getProfile`, {
+      ...publicFetchOptions(serviceUrl),
       params: { actor },
       headers: { Authorization: `Bearer ${accessToken}` },
     });
@@ -768,7 +786,7 @@ export class BlueskyAdapter extends BasePlatformAdapter implements InboxCapableA
       } else {
         const download = await axios.get(mediaUrl, { ...publicFetchOptions(mediaUrl),  responseType: 'arraybuffer' });
         data = download.data;
-        contentType = headerText(download.headers['content-type']) || 'image/jpeg';
+        contentType = String(download.headers['content-type'] || '') || 'image/jpeg';
       }
 
       const response = await this.authenticatedRequest(account, {

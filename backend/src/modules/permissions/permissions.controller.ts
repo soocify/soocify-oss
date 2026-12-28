@@ -1,4 +1,5 @@
-import { Controller, Get, Post, Put, Delete, UseGuards, Request, Body, Param } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, UseGuards, Request, Body, Param, ParseUUIDPipe, ParseEnumPipe } from '@nestjs/common';
+import { CheckPermissionDto, PermissionIdsDto } from './dto/permissions.dto';
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiResponse, ApiForbiddenResponse } from '@nestjs/swagger';
 import { JwtAuthGuard } from '@/modules/auth/guards/jwt-auth.guard';
 import { RoleGuard } from '@/modules/auth/guards/role.guard';
@@ -75,7 +76,7 @@ export class PermissionsController {
   @ApiOperation({ summary: 'Check if user has specific permission' })
   async checkPermission(
     @Request() req: AuthenticatedRequest,
-    @Body() body: { resource: string; action: string },
+    @Body() body: CheckPermissionDto,
   ) {
     const { id: userId, role, organizationId } = req.user;
     const { resource, action } = body;
@@ -119,7 +120,7 @@ export class PermissionsController {
   @ApiResponse({ status: 200, description: 'Role permissions retrieved successfully' })
   @ApiForbiddenResponse({ description: 'User does not have permission to view role permissions' })
   async getRolePermissions(
-    @Param('role') role: string,
+    @Param('role', new ParseEnumPipe(UserRole)) role: string,
     @Request() req: AuthenticatedRequest,
   ) {
     const permissions = await this.permissionsService.getRolePermissions(
@@ -136,8 +137,8 @@ export class PermissionsController {
   @ApiResponse({ status: 200, description: 'Role permissions updated successfully' })
   @ApiForbiddenResponse({ description: 'User does not have permission to update role permissions' })
   async updateRolePermissions(
-    @Param('role') role: string,
-    @Body() body: { permissionIds: string[] },
+    @Param('role', new ParseEnumPipe(UserRole)) role: string,
+    @Body() body: PermissionIdsDto,
     @Request() req: AuthenticatedRequest,
   ) {
     const result = await this.permissionsService.updateRolePermissions(
@@ -190,7 +191,7 @@ export class PermissionsController {
   @ApiOperation({ summary: "A member's effective permissions, role and exceptions apart" })
   @ApiForbiddenResponse({ description: 'You do not have permission to manage members' })
   async getUserAccess(
-    @Param('userId') userId: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
     @Request() req: AuthenticatedRequest,
   ) {
     return this.userPermissions.accessFor(userId, req.user.organizationId);
@@ -209,8 +210,8 @@ export class PermissionsController {
   @ApiOperation({ summary: "Set one member's permissions without changing their role" })
   @ApiForbiddenResponse({ description: 'You do not have permission to manage members' })
   async setUserAccess(
-    @Param('userId') userId: string,
-    @Body() body: { permissionIds: string[] },
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Body() body: PermissionIdsDto,
     @Request() req: AuthenticatedRequest,
   ) {
     await this.userPermissions.assertCanEditAccess(req.user, userId, req.user.organizationId);
@@ -220,6 +221,7 @@ export class PermissionsController {
       req.user.organizationId,
       body.permissionIds ?? [],
       req.user.id,
+      req.user.role,
     );
 
     return {
@@ -237,7 +239,7 @@ export class PermissionsController {
   @ApiOperation({ summary: 'Reset a member to their role' })
   @ApiForbiddenResponse({ description: 'You do not have permission to manage members' })
   async resetUserAccess(
-    @Param('userId') userId: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
     @Request() req: AuthenticatedRequest,
   ) {
     await this.userPermissions.assertCanEditAccess(req.user, userId, req.user.organizationId);

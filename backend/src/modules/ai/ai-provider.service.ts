@@ -139,8 +139,8 @@ export class AiProviderService {
     if (!key) {
       throw new ServiceUnavailableException(
         (await this.isGemini())
-          ? 'AI generation is not configured yet. Set GEMINI_API_KEY in the backend .env.'
-          : 'AI generation is not configured yet. Set OPENAI_API_KEY or GEMINI_API_KEY in the backend .env.',
+          ? 'AI generation is not configured yet. Add a Gemini API key in Platform Admin settings.'
+          : 'AI generation is not configured yet. Add an AI API key in Platform Admin settings.',
       );
     }
     return key;

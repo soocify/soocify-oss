@@ -8,11 +8,12 @@ import {
   Body,
   Res,
   UseGuards,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { Response } from 'express';
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiExcludeEndpoint, ApiResponse } from '@nestjs/swagger';
 import { LinksService } from './links.service';
-import { LinkSettings } from './entities/link-settings.entity';
+import { CreateShortLinkDto, UpdateLinkSettingsDto } from './dto/links.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RoleGuard } from '../auth/guards/role.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
@@ -40,7 +41,7 @@ export class LinksController {
   @ApiResponse({ status: 201, description: 'The short link, ready to paste' })
   create(
     @CurrentUser() user: User,
-    @Body() body: { url: string; label?: string; postId?: string; applyUtm?: boolean },
+    @Body() body: CreateShortLinkDto,
   ) {
     return this.linksService.create(user.organizationId, body, user.id);
   }
@@ -48,7 +49,7 @@ export class LinksController {
   @Delete(':id')
   @RequirePermissions('links:delete')
   @ApiOperation({ summary: 'Delete a short link' })
-  remove(@CurrentUser() user: User, @Param('id') id: string) {
+  remove(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) {
     return this.linksService.remove(user.organizationId, id);
   }
 
@@ -62,7 +63,7 @@ export class LinksController {
   @Patch('settings/current')
   @RequirePermissions('links:update')
   @ApiOperation({ summary: 'Change UTM defaults and link shortening' })
-  updateSettings(@CurrentUser() user: User, @Body() body: Partial<LinkSettings>) {
+  updateSettings(@CurrentUser() user: User, @Body() body: UpdateLinkSettingsDto) {
     return this.linksService.updateSettings(user.organizationId, body);
   }
 }

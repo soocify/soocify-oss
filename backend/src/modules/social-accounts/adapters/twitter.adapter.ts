@@ -1,4 +1,3 @@
-import { headerText } from '../../../common/utils/header-text';
 import { publicFetchOptions } from '../../../common/utils/public-fetch';
 import { Injectable } from '@nestjs/common';
 import axios from 'axios';
@@ -284,7 +283,7 @@ export class TwitterAdapter extends BasePlatformAdapter implements InboxCapableA
       });
       const buffer = Buffer.from(mediaResponse.data);
       const contentType = this.resolveMediaMimeType(
-        headerText(mediaResponse.headers?.['content-type']),
+        String(mediaResponse.headers?.['content-type'] ?? '') || undefined,
         url,
       );
       const isVideo = contentType.startsWith('video/');

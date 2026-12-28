@@ -1,3 +1,4 @@
+import { publicFetchOptions } from '../../../common/utils/public-fetch';
 import { BadRequestException, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import axios, { AxiosRequestConfig, AxiosResponse } from 'axios';
@@ -521,6 +522,8 @@ export class BlueskyOAuthService {
 
       const response = await axios.request<T>({
         ...config,
+        // The PDS host comes from the user's DID document: never let it point inward.
+        ...publicFetchOptions(config.url),
         method,
         headers: {
           ...(config.headers || {}),
@@ -591,6 +594,7 @@ export class BlueskyOAuthService {
       });
 
       const response = await axios.post<T>(opts.url, body.toString(), {
+        ...publicFetchOptions(opts.url),
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
           DPoP: dpopProof,
@@ -670,6 +674,7 @@ export class BlueskyOAuthService {
     try {
       const protectedResource = await axios.get<{ authorization_servers?: string[] }>(
         `${base}/.well-known/oauth-protected-resource`,
+        publicFetchOptions(base),
       );
       const discovered = protectedResource.data?.authorization_servers?.[0];
       if (discovered) {
@@ -679,8 +684,12 @@ export class BlueskyOAuthService {
       // Entryways like https://bsky.social serve oauth-authorization-server directly.
     }
 
+    if (!/^https:\/\//i.test(authServerOrigin)) {
+      throw new BadRequestException('Bluesky authorization server must use https://');
+    }
     const metaResponse = await axios.get<AuthServerMetadata>(
       `${authServerOrigin}/.well-known/oauth-authorization-server`,
+      publicFetchOptions(authServerOrigin),
     );
     const meta = metaResponse.data;
 
@@ -720,7 +729,7 @@ export class BlueskyOAuthService {
     const response = await axios.get<{
       alsoKnownAs?: string[];
       service?: Array<{ id?: string; type?: string; serviceEndpoint?: string }>;
-    }>(didDocUrl);
+    }>(didDocUrl, publicFetchOptions(didDocUrl));
 
     const doc = response.data || {};
     const pdsService = (doc.service || []).find(
@@ -743,6 +752,7 @@ export class BlueskyOAuthService {
   private async verifyPdsTrustsIssuer(pdsUrl: string, issuer: string): Promise<void> {
     const response = await axios.get<{ authorization_servers?: string[] }>(
       `${pdsUrl.replace(/\/+$/, '')}/.well-known/oauth-protected-resource`,
+      publicFetchOptions(pdsUrl),
     );
     const normalizedIssuer = issuer.replace(/\/+$/, '');
     const servers = (response.data?.authorization_servers || []).map((s) => s.replace(/\/+$/, ''));

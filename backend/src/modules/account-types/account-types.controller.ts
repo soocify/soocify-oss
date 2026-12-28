@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, UseGuards, ParseUUIDPipe } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RoleGuard } from '../auth/guards/role.guard';
@@ -50,7 +50,7 @@ export class AccountTypesController {
   @Roles(UserRole.SUPER_ADMIN)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Update an account type (Platform Admin only)' })
-  async update(@Param('id') id: string, @Body() dto: UpdateAccountTypeDto) {
+  async update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateAccountTypeDto) {
     return this.accountTypesService.update(id, dto);
   }
 
@@ -59,7 +59,7 @@ export class AccountTypesController {
   @Roles(UserRole.SUPER_ADMIN)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Delete an unused, non-system account type (Platform Admin only)' })
-  async remove(@Param('id') id: string) {
+  async remove(@Param('id', ParseUUIDPipe) id: string) {
     return this.accountTypesService.remove(id);
   }
 }

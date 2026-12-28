@@ -330,7 +330,8 @@ export class RolesService {
       );
     }
 
-    const holders = await this.userRepository.count({ where: { roleId: role.id } });
+    // Who holds a role is recorded on the membership; users has no role_id column.
+    const holders = await this.memberRepository.count({ where: { roleId: role.id, organizationId } });
 
     if (holders > 0) {
       if (!replacementRoleId) {
@@ -348,9 +349,9 @@ export class RolesService {
         throw new NotFoundException('Replacement role not found');
       }
 
-      await this.userRepository.update(
-        { roleId: role.id },
-        { roleId: replacement.id, role: replacement.baseRole },
+      await this.memberRepository.update(
+        { roleId: role.id, organizationId },
+        { roleId: replacement.id, role: replacement.baseRole as UserRole },
       );
     }
 

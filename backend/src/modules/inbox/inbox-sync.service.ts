@@ -5,6 +5,7 @@ import { SyncTrigger } from '../sync-logs/entities/channel-sync-log.entity';
 import { PlatformType } from '../../common/enums';
 import { ConfigService } from '@nestjs/config';
 import { FAST_POLL_MINUTES, inboxDelivery } from './inbox-delivery';
+import { backgroundJobsEnabled } from '../../common/utils/background-jobs';
 
 /**
  * Keeps the inbox current for the platforms that do not push.
@@ -76,6 +77,7 @@ export class InboxSyncService implements OnApplicationBootstrap {
    * pushes sent then may have been given up on. Delayed so boot is not slowed.
    */
   onApplicationBootstrap(): void {
+    if (!backgroundJobsEnabled()) return;
     const timer = setTimeout(() => {
       void this.sweep('webhook', this.lookbackFrom(6 * 60), 'Startup catch-up');
     }, 30_000);

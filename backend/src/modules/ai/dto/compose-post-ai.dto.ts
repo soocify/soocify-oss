@@ -151,6 +151,7 @@ export class ComposePostAiDto {
   @ApiPropertyOptional({
     description: 'Metadata about attached media (video duration, file name, count)',
     type: 'object',
+    additionalProperties: true,
   })
   @IsOptional()
   @IsObject()

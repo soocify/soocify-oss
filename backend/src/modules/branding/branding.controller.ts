@@ -1,7 +1,7 @@
 import { Controller, Get, Patch, Body, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiQuery } from '@nestjs/swagger';
 import { BrandingService } from './branding.service';
-import { OrganizationBranding } from './branding.entity';
+import { UpdateBrandingDto } from './dto/update-branding.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RoleGuard } from '../auth/guards/role.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
@@ -41,7 +41,7 @@ export class BrandingController {
   @ApiBearerAuth()
   @RequirePermissions('settings:update')
   @ApiOperation({ summary: 'Change the name, logo, colours and sending address' })
-  async update(@CurrentUser() user: User, @Body() body: Partial<OrganizationBranding>) {
+  async update(@CurrentUser() user: User, @Body() body: UpdateBrandingDto) {
     // Reading branding stays open so an organization that downgrades still sees
     // what it had; changing it is the paid part.
     await this.subscriptionLimits.assertCapability(

@@ -9,6 +9,8 @@ import {
   Request,
   UseGuards,
   Logger,
+  ParseUUIDPipe,
+  ParseEnumPipe,
 } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -19,6 +21,8 @@ import { CompetitorsService } from './competitors.service';
 import { CreateCompetitorDto } from './dto/create-competitor.dto';
 import { SetScheduleDto } from './dto/set-schedule.dto';
 import { SyncTrigger } from './entities/competitor-sync-run.entity';
+import { PlatformType } from '../../common/enums';
+import { OptionalDatePipe, QueryInt, OptionalPlatformPipe, OptionalUuidPipe } from '../analytics/pipes/query-pipes';
 
 @ApiTags('competitors')
 @Controller('competitors')
@@ -42,7 +46,7 @@ export class CompetitorsController {
 
   @Get()
   @ApiOperation({ summary: 'List tracked competitors' })
-  async list(@Request() req: AuthenticatedRequest, @Query('clientId') clientId?: string) {
+  async list(@Request() req: AuthenticatedRequest, @Query('clientId', OptionalUuidPipe) clientId?: string) {
     return this.competitorsService.list(req.user.organizationId, clientId);
   }
 
@@ -51,10 +55,10 @@ export class CompetitorsController {
   @ApiResponse({ status: 200, description: 'Per-platform comparison' })
   async getComparison(
     @Request() req: AuthenticatedRequest,
-    @Query('days') days?: string,
-    @Query('clientId') clientId?: string,
-    @Query('from') from?: string,
-    @Query('to') to?: string,
+    @QueryInt({ name: 'days', min: 1, max: 3650, clamp: true }) days?: number,
+    @Query('clientId', OptionalUuidPipe) clientId?: string,
+    @Query('from', new OptionalDatePipe('from')) from?: string,
+    @Query('to', new OptionalDatePipe('to')) to?: string,
   ) {
     // from/to describe an explicit window; both are needed, otherwise `days`
     // (a rolling window ending now) applies.
@@ -65,7 +69,7 @@ export class CompetitorsController {
 
     return this.competitorsService.getComparison(
       req.user.organizationId,
-      days ? parseInt(days, 10) : 30,
+      days ?? 30,
       clientId,
       range,
     );
@@ -75,15 +79,15 @@ export class CompetitorsController {
   @ApiOperation({ summary: 'Engagement over time for you and each competitor on a platform' })
   async getTimeSeries(
     @Request() req: AuthenticatedRequest,
-    @Query('platform') platform: string,
-    @Query('days') days?: string,
-    @Query('interval') interval?: 'day' | 'week',
-    @Query('clientId') clientId?: string,
+    @Query('platform', new OptionalPlatformPipe(true)) platform: PlatformType,
+    @QueryInt({ name: 'days', min: 1, max: 3650, clamp: true }) days?: number,
+    @Query('interval', new ParseEnumPipe(['day', 'week'], { optional: true })) interval?: 'day' | 'week',
+    @Query('clientId', OptionalUuidPipe) clientId?: string,
   ) {
     return this.competitorsService.getTimeSeries(
       req.user.organizationId,
-      platform as any,
-      days ? parseInt(days, 10) : 30,
+      platform,
+      days ?? 30,
       interval === 'week' ? 'week' : 'day',
       clientId,
     );
@@ -93,13 +97,13 @@ export class CompetitorsController {
   @ApiOperation({ summary: 'Individual posts captured for one competitor' })
   async getPosts(
     @Request() req: AuthenticatedRequest,
-    @Param('id') id: string,
-    @Query('days') days?: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @QueryInt({ name: 'days', min: 1, max: 3650, clamp: true }) days?: number,
   ) {
     return this.competitorsService.getPosts(
       id,
       req.user.organizationId,
-      days ? parseInt(days, 10) : 30,
+      days ?? 30,
     );
   }
 
@@ -114,10 +118,10 @@ export class CompetitorsController {
   @Post('sync')
   @RequirePermissions('competitors:update')
   @ApiOperation({ summary: 'Refresh every tracked competitor' })
-  async syncAll(@Request() req: AuthenticatedRequest, @Query('days') days?: string) {
+  async syncAll(@Request() req: AuthenticatedRequest, @QueryInt({ name: 'days', min: 1, max: 3650, clamp: true }) days?: number) {
     return this.competitorsService.syncAll(
       req.user.organizationId,
-      days ? parseInt(days, 10) : 30,
+      days ?? 30,
       req.user.id,
     );
   }
@@ -127,13 +131,13 @@ export class CompetitorsController {
   @ApiOperation({ summary: 'Refresh one competitor' })
   async sync(
     @Request() req: AuthenticatedRequest,
-    @Param('id') id: string,
-    @Query('days') days?: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @QueryInt({ name: 'days', min: 1, max: 3650, clamp: true }) days?: number,
   ) {
     return this.competitorsService.sync(
       id,
       req.user.organizationId,
-      days ? parseInt(days, 10) : 30,
+      days ?? 30,
       SyncTrigger.MANUAL,
       req.user.id,
     );
@@ -143,22 +147,22 @@ export class CompetitorsController {
   @ApiOperation({ summary: 'Recent refresh attempts for one competitor, with what each cost' })
   async getRuns(
     @Request() req: AuthenticatedRequest,
-    @Param('id') id: string,
-    @Query('limit') limit?: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @QueryInt({ name: 'limit', min: 1, max: 200, clamp: true }) limit?: number,
   ) {
     return this.competitorsService.getSyncRuns(
       id,
       req.user.organizationId,
-      limit ? parseInt(limit, 10) : 20,
+      limit ?? 20,
     );
   }
 
   @Get('usage')
   @ApiOperation({ summary: 'What competitor tracking has cost this organization' })
-  async getUsage(@Request() req: AuthenticatedRequest, @Query('days') days?: string) {
+  async getUsage(@Request() req: AuthenticatedRequest, @QueryInt({ name: 'days', min: 1, max: 3650, clamp: true }) days?: number) {
     return this.competitorsService.getUsageSummary(
       req.user.organizationId,
-      days ? parseInt(days, 10) : 30,
+      days ?? 30,
     );
   }
 
@@ -167,7 +171,7 @@ export class CompetitorsController {
   @ApiOperation({ summary: 'Set or clear this competitor\'s daily refresh' })
   async setSchedule(
     @Request() req: AuthenticatedRequest,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: SetScheduleDto,
   ) {
     return this.competitorsService.setSchedule(id, req.user.organizationId, dto);
@@ -176,7 +180,7 @@ export class CompetitorsController {
   @Delete(':id')
   @RequirePermissions('competitors:delete')
   @ApiOperation({ summary: 'Stop tracking a competitor' })
-  async remove(@Request() req: AuthenticatedRequest, @Param('id') id: string) {
+  async remove(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
     await this.competitorsService.remove(id, req.user.organizationId);
     return { message: 'Competitor removed' };
   }

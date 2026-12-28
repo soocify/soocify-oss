@@ -79,3 +79,22 @@ export function normalizePaginationParams(params?: PaginationParams): {
 export function isPaginationRequested(params?: PaginationParams): boolean {
   return params !== undefined && (params.page !== undefined || params.limit !== undefined);
 }
+
+/**
+ * Read `page`/`limit` query strings into safe numbers: garbage or out-of-range values
+ * fall back to the defaults instead of reaching the database as NaN or a negative
+ * offset.
+ */
+export function parsePaging(
+  page: string | number | undefined,
+  limit: string | number | undefined,
+  defaults: { limit: number; maxLimit?: number } = { limit: 10 },
+): { page: number; limit: number } {
+  const maxLimit = defaults.maxLimit ?? 100;
+  const p = Math.floor(Number(page));
+  const l = Math.floor(Number(limit));
+  return {
+    page: Number.isFinite(p) && p >= 1 ? p : 1,
+    limit: Number.isFinite(l) && l >= 1 ? Math.min(l, maxLimit) : defaults.limit,
+  };
+}

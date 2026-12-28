@@ -1,7 +1,8 @@
 import { RoleGuard } from '../auth/guards/role.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { UserRole } from '../../common/enums';
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, ParseUUIDPipe } from '@nestjs/common';
+import { AddClientTeamMemberDto, UpdateClientTeamMemberDto } from './dto/client-team-member.dto';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { ClientsService } from './clients.service';
 import { CreateClientDto } from './dto/create-client.dto';
@@ -45,7 +46,7 @@ export class ClientsController {
   @ApiOperation({ summary: 'Get a client by ID' })
   @ApiResponse({ status: 200, description: 'Client details' })
   @ApiResponse({ status: 404, description: 'Client not found' })
-  async findOne(@Param('id') id: string, @CurrentUser() user: User) {
+  async findOne(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: User) {
     return this.clientsService.findOne(id, user.organizationId);
   }
 
@@ -66,7 +67,7 @@ export class ClientsController {
   @ApiResponse({ status: 200, description: 'Client updated successfully' })
   @ApiResponse({ status: 404, description: 'Client not found' })
   async update(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() updateClientDto: UpdateClientDto,
     @CurrentUser() user: User,
   ) {
@@ -82,7 +83,7 @@ export class ClientsController {
   @ApiResponse({ status: 200, description: 'Client deleted successfully' })
   @ApiResponse({ status: 400, description: 'Cannot delete client with social accounts' })
   @ApiResponse({ status: 404, description: 'Client not found' })
-  async remove(@Param('id') id: string, @CurrentUser() user: User) {
+  async remove(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: User) {
     await this.clientsService.remove(id, user.organizationId);
     return { message: 'Client deleted successfully' };
   }
@@ -94,13 +95,13 @@ export class ClientsController {
   @Post(':id/deactivate')
   @ApiOperation({ summary: 'Deactivate a client' })
   @ApiResponse({ status: 200, description: 'Client deactivated successfully' })
-  async deactivate(@Param('id') id: string, @CurrentUser() user: User) {
+  async deactivate(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: User) {
     return this.clientsService.deactivate(id, user.organizationId);
   }
 
   @Get(':id/team-members')
   @ApiOperation({ summary: 'Get assigned and available team members for a client' })
-  async getTeamMembers(@Param('id') id: string, @CurrentUser() user: User) {
+  async getTeamMembers(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: User) {
     return this.clientsService.getTeamMembers(id, user.organizationId);
   }
 
@@ -111,8 +112,8 @@ export class ClientsController {
   @Post(':id/team-members')
   @ApiOperation({ summary: 'Assign a team member to a client' })
   async assignTeamMember(
-    @Param('id') id: string,
-    @Body() body: { userId: string; accessRole?: 'manager' | 'editor' | 'viewer' },
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: AddClientTeamMemberDto,
     @CurrentUser() user: User,
   ) {
     return this.clientsService.assignTeamMember(
@@ -130,9 +131,9 @@ export class ClientsController {
   @Patch(':id/team-members/:userId')
   @ApiOperation({ summary: 'Update a team member access role for a client' })
   async updateTeamMemberRole(
-    @Param('id') id: string,
-    @Param('userId') userId: string,
-    @Body() body: { accessRole: 'manager' | 'editor' | 'viewer' },
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Body() body: UpdateClientTeamMemberDto,
     @CurrentUser() user: User,
   ) {
     return this.clientsService.updateTeamMemberRole(
@@ -150,8 +151,8 @@ export class ClientsController {
   @Delete(':id/team-members/:userId')
   @ApiOperation({ summary: 'Remove a team member from a client' })
   async removeTeamMember(
-    @Param('id') id: string,
-    @Param('userId') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
     @CurrentUser() user: User,
   ) {
     return this.clientsService.removeTeamMember(id, user.organizationId, userId);
@@ -164,7 +165,7 @@ export class ClientsController {
   @Post(':id/activate')
   @ApiOperation({ summary: 'Activate a client' })
   @ApiResponse({ status: 200, description: 'Client activated successfully' })
-  async activate(@Param('id') id: string, @CurrentUser() user: User) {
+  async activate(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: User) {
     return this.clientsService.activate(id, user.organizationId);
   }
 }

@@ -1,4 +1,4 @@
-import { FFmpeg } from '@ffmpeg/ffmpeg';
+import { FFmpeg } from '@/vendor/ffmpeg';
 import { fetchFile, toBlobURL } from '@ffmpeg/util';
 import {
   TextLayer,

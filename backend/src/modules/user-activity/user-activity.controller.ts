@@ -1,3 +1,4 @@
+import { parsePaging } from '../../common/utils/pagination.util';
 import { BadRequestException, Controller, Get, Query, Res, UseGuards } from '@nestjs/common';
 import { Response } from 'express';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -56,8 +57,7 @@ export class UserActivityController {
     @Query('limit') limit?: string,
   ) {
     return this.activity.listForUser(user.id, {
-      page: page ? parseInt(page, 10) : 1,
-      limit: limit ? parseInt(limit, 10) : 25,
+      ...parsePaging(page, limit, { limit: 25, maxLimit: 500 }),
     });
   }
 
@@ -79,8 +79,7 @@ export class UserActivityController {
     @Query('to') to?: string,
   ) {
     return this.activity.listForOrganization(user.organizationId, {
-      page: page ? parseInt(page, 10) || 1 : 1,
-      limit: limit ? parseInt(limit, 10) || 50 : 50,
+      ...parsePaging(page, limit, { limit: 50, maxLimit: 500 }),
       ...filtersFrom({ userId, category, from, to }),
     });
   }

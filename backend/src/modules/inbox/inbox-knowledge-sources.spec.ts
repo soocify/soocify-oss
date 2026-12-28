@@ -20,6 +20,12 @@ describe('knowledge sources', () => {
     expect(decryptSecret(again.headerValue, secret)).toBe('k1');
   });
 
+  it('drops the saved key when the address moves to another site', () => {
+    const [first] = resolveSources([{ url: 'https://a.example.com/x', headerName: 'x-api-key', headerValue: 'k1' }], [], secret);
+    const [moved] = resolveSources([{ id: first.id, url: 'https://evil.example.net/x', headerName: 'x-api-key', headerValue: MASK }], [first], secret);
+    expect(moved.headerValue).toBeNull();
+  });
+
   it('refuses plain http, credentials in the URL and dangerous headers', () => {
     expect(resolveSources([{ url: 'http://a.example.com' }], [], secret)).toEqual([]);
     expect(resolveSources([{ url: 'https://u:p@a.example.com' }], [], secret)).toEqual([]);

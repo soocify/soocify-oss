@@ -1,4 +1,5 @@
 import { Controller, Get, Put, Post, Patch, Delete, Body, Param, ParseUUIDPipe, Query, UseGuards } from '@nestjs/common';
+import { OptionalDatePipe, QueryInt } from '../analytics/pipes/query-pipes';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import {
   NotificationPreferencesService,
@@ -35,10 +36,10 @@ export class NotificationsController {
   @ApiOperation({ summary: 'In-app notifications for the active organization, newest first' })
   list(
     @CurrentUser() user: User,
-    @Query('limit') limit?: string,
-    @Query('before') before?: string,
+    @QueryInt({ name: 'limit', min: 1, max: 100, clamp: true }) limit?: number,
+    @Query('before', new OptionalDatePipe('before')) before?: string,
   ) {
-    return this.inApp.list(user.id, user.organizationId, { limit: Number(limit) || undefined, before });
+    return this.inApp.list(user.id, user.organizationId, { limit, before });
   }
 
   @Get('unread-count')

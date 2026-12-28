@@ -7,6 +7,8 @@ import { PostPlatform } from '../entities/post-platform.entity';
 import { PlatformType, PublishStatus } from '../../../common/enums';
 import { PlatformAdapterFactory } from '../../social-accounts/adapters/platform-adapter.factory';
 import { SocialAccount } from '../../social-accounts/entities/social-account.entity';
+import { safeInstanceUrl } from '../../social-accounts/adapters/mastodon.adapter';
+import { publicFetchOptions } from '../../../common/utils/public-fetch';
 
 /** What can be changed on a post that is already live. */
 export type EditableField = 'text' | 'title' | 'link';
@@ -249,13 +251,16 @@ export class PublishedPostEditorService {
           break;
 
         case PlatformType.MASTODON: {
-          const instance = String(account.metadata?.instanceUrl || '').replace(/\/$/, '');
-          if (!instance) throw new BadRequestException('Mastodon: this account has no instance address. Reconnect it.');
-          await axios.put(
-            `${instance}/api/v1/statuses/${id}`,
-            { status: change.text },
-            { headers: { Authorization: `Bearer ${token}` } },
-          );
+          if (!account.metadata?.instanceUrl) {
+            throw new BadRequestException('Mastodon: this account has no instance address. Reconnect it.');
+          }
+          // https only, and never a private or loopback address.
+          const instance = safeInstanceUrl(account.metadata.instanceUrl);
+          const url = `${instance}/api/v1/statuses/${encodeURIComponent(String(id))}`;
+          await axios.put(url, { status: change.text }, {
+            ...publicFetchOptions(url),
+            headers: { Authorization: `Bearer ${token}` },
+          });
           break;
         }
 

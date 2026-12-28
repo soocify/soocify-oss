@@ -10,7 +10,9 @@ import {
   UseGuards,
   Request,
   Logger,
+  ParseUUIDPipe,
 } from '@nestjs/common';
+import { OptionalDatePipe, OptionalUuidPipe } from '../analytics/pipes/query-pipes';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { ContentPlanService } from './content-plan.service';
@@ -36,9 +38,9 @@ export class ContentPlanController {
   @ApiOperation({ summary: 'Get all content plans' })
   async getContentPlans(
     @Request() req: AuthenticatedRequest,
-    @Query('startDate') startDate?: string,
-    @Query('endDate') endDate?: string,
-    @Query('clientId') clientId?: string,
+    @Query('startDate', new OptionalDatePipe('startDate')) startDate?: string,
+    @Query('endDate', new OptionalDatePipe('endDate')) endDate?: string,
+    @Query('clientId', OptionalUuidPipe) clientId?: string,
     @Query('isFulfilled') isFulfilled?: string,
   ) {
     this.logger.log(`[GET /content-plans] User: ${req.user.id}, Org: ${req.user.organizationId}`);
@@ -60,9 +62,9 @@ export class ContentPlanController {
   @ApiOperation({ summary: 'Get content plans for a specific client' })
   async getContentPlansByClient(
     @Request() req: AuthenticatedRequest,
-    @Param('clientId') clientId: string,
-    @Query('startDate') startDate?: string,
-    @Query('endDate') endDate?: string,
+    @Param('clientId', ParseUUIDPipe) clientId: string,
+    @Query('startDate', new OptionalDatePipe('startDate')) startDate?: string,
+    @Query('endDate', new OptionalDatePipe('endDate')) endDate?: string,
   ) {
     this.logger.log(`[GET /content-plans/client/${clientId}] User: ${req.user.id}`);
 
@@ -98,7 +100,7 @@ export class ContentPlanController {
   @RequirePermissions('calendar:update')
   async updateContentPlan(
     @Request() req: AuthenticatedRequest,
-    @Param('planId') planId: string,
+    @Param('planId', ParseUUIDPipe) planId: string,
     @Body() updateContentPlanDto: UpdateContentPlanDto,
   ) {
     this.logger.log(`[PATCH /content-plans/${planId}] User: ${req.user.id}`);
@@ -115,8 +117,8 @@ export class ContentPlanController {
   @RequirePermissions('calendar:write')
   async fulfillContentPlan(
     @Request() req: AuthenticatedRequest,
-    @Param('planId') planId: string,
-    @Param('postId') postId: string,
+    @Param('planId', ParseUUIDPipe) planId: string,
+    @Param('postId', ParseUUIDPipe) postId: string,
   ) {
     this.logger.log(`[POST /content-plans/${planId}/fulfill/${postId}] User: ${req.user.id}`);
 
@@ -132,7 +134,7 @@ export class ContentPlanController {
   @RequirePermissions('calendar:delete')
   async deleteContentPlan(
     @Request() req: AuthenticatedRequest,
-    @Param('planId') planId: string,
+    @Param('planId', ParseUUIDPipe) planId: string,
   ) {
     this.logger.log(`[DELETE /content-plans/${planId}] User: ${req.user.id}`);
 

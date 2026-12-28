@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Param, Query, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Query, Req, UseGuards, ParseUUIDPipe } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiSecurity, ApiResponse, ApiQuery } from '@nestjs/swagger';
 import { ApiKeyGuard } from './api-key.guard';
 import { RequireScopes } from './require-scopes.decorator';
@@ -102,7 +102,7 @@ export class PublicApiController {
   @ApiOperation({ summary: 'Put an existing post into a category queue' })
   queuePost(
     @Req() request: any,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() body: { postId: string; expiresAt?: string },
   ) {
     return this.categoriesService.addPost(

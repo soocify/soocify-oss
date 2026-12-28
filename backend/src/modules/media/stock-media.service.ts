@@ -1,4 +1,4 @@
-import { Injectable, Logger, BadRequestException, ServiceUnavailableException } from '@nestjs/common';
+import { Injectable, Logger, BadRequestException, BadGatewayException, ServiceUnavailableException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import axios from 'axios';
@@ -172,12 +172,25 @@ export class StockMediaService {
       throw new BadRequestException('That is not a URL we can fetch');
     }
 
-    const response = await axios.get<ArrayBuffer>(asset.url, {
-      ...publicFetchOptions(asset.url),
-      responseType: 'arraybuffer',
-      timeout: 20000,
-      maxContentLength: 25 * 1024 * 1024,
-    });
+    let response: { data: ArrayBuffer; headers: Record<string, any> };
+    try {
+      response = await axios.get<ArrayBuffer>(asset.url, {
+        ...publicFetchOptions(asset.url),
+        responseType: 'arraybuffer',
+        timeout: 20000,
+        maxContentLength: 25 * 1024 * 1024,
+      });
+    } catch (error: any) {
+      // A private or malformed address is the caller's fault (and must not be a 500);
+      // anything else is the remote host failing.
+      if (error?.code === 'EPRIVATEADDR' || error?.name === 'PrivateAddressError') {
+        throw new BadRequestException('That link points at a private network address and cannot be fetched.');
+      }
+      if (error?.code === 'ERR_FR_MAX_BODY_LENGTH_EXCEEDED' || /maxContentLength/i.test(error?.message || '')) {
+        throw new BadRequestException('That file is larger than the 25MB limit.');
+      }
+      throw new BadGatewayException('Could not download that file right now.');
+    }
 
     const mimeType = String(response.headers['content-type'] || 'image/jpeg').split(';')[0].trim().toLowerCase();
 

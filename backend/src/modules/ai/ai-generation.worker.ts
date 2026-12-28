@@ -2,6 +2,7 @@ import { BeforeApplicationShutdown, Injectable, Logger, OnModuleInit } from '@ne
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { ContentGenerationService } from './content-generation.service';
 import { getErrorMessage } from '../../common/utils';
+import { backgroundJobsEnabled } from '../../common/utils/background-jobs';
 
 /**
  * Runs queued generations.
@@ -34,6 +35,7 @@ export class AiGenerationWorker implements OnModuleInit, BeforeApplicationShutdo
 
   /** A restart should pick up whatever the last process left behind. */
   async onModuleInit(): Promise<void> {
+    if (!backgroundJobsEnabled()) return;
     void this.sweep();
   }
 

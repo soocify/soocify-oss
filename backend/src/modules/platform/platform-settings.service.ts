@@ -7,6 +7,8 @@ import { PlatformSetting } from './entities/platform-setting.entity';
 // Well-known setting keys.
 export const SETTING_KEYS = {
   NPR_PER_USD: 'NPR_PER_USD',
+  NPR_PER_EUR: 'NPR_PER_EUR',
+  NPR_PER_GBP: 'NPR_PER_GBP',
   MAIL_HOST: 'MAIL_HOST',
   MAIL_PORT: 'MAIL_PORT',
   MAIL_SECURE: 'MAIL_SECURE',
@@ -113,5 +115,32 @@ export class PlatformSettingsService {
     if (userId) row.updatedByUserId = userId;
     if (description !== undefined) row.description = description;
     return this.settingRepository.save(row);
+  }
+
+  /**
+   * NPR for one unit of a currency: NPR is 1, USD is the platform rate, EUR and GBP come
+   * from their own settings (kept fresh by the NRB job). Null when there is no rate, so
+   * a deal in that currency is left unconverted rather than priced off a guess.
+   */
+  async getNprPerCurrency(currency: string): Promise<number | null> {
+    const code = (currency || '').toUpperCase();
+    if (code === 'NPR') return 1;
+    if (code === 'USD') return this.getNprPerUsd();
+    const key = code === 'EUR' ? SETTING_KEYS.NPR_PER_EUR : code === 'GBP' ? SETTING_KEYS.NPR_PER_GBP : null;
+    if (!key) return null;
+    const value = Number(await this.get(key));
+    return Number.isFinite(value) && value > 0 ? value : null;
+  }
+
+  /**
+   * Resolve the USD→NPR rate: DB setting first, then NPR_PER_USD env, then 133.
+   * Ignores non-positive/invalid values at every layer.
+   */
+  async getNprPerUsd(): Promise<number> {
+    const fromDb = Number(await this.get(SETTING_KEYS.NPR_PER_USD));
+    if (Number.isFinite(fromDb) && fromDb > 0) return fromDb;
+
+    const fromEnv = Number(this.config.get('NPR_PER_USD', 133));
+    return Number.isFinite(fromEnv) && fromEnv > 0 ? fromEnv : 133;
   }
 }

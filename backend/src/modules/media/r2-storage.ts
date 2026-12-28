@@ -75,16 +75,22 @@ export class R2Storage implements MediaStorage {
     key: string,
     mimeType: string,
     expiresInSeconds: number,
+    contentLength?: number,
   ): Promise<PresignedUpload> {
     const command = new PutObjectCommand({
       Bucket: this.bucket,
       Key: key,
       ContentType: mimeType,
       ContentDisposition: 'inline',
+      // Signed, so the declared size is the only size R2 will accept: a client cannot
+      // ask for a URL for a 1MB file and then PUT 5GB to it. The browser sets the
+      // Content-Length header itself from the body.
+      ...(contentLength !== undefined ? { ContentLength: contentLength } : {}),
     });
 
     const uploadUrl = await getSignedUrl(this.client, command, {
       expiresIn: expiresInSeconds,
+      ...(contentLength !== undefined ? { signableHeaders: new Set(['content-length']) } : {}),
     });
 
     return {

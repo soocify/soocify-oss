@@ -1,4 +1,4 @@
-import { FFmpeg } from '@ffmpeg/ffmpeg';
+import { FFmpeg } from '@/vendor/ffmpeg';
 import { fetchFile } from '@ffmpeg/util';
 import { getFFmpeg, AudioTrack, CRF } from './videoTrim';
 import { lookFor, adjustmentsToFfmpeg } from './looks';

@@ -102,6 +102,9 @@ export class AiChatService {
     userId: string | null,
     input: { conversationId?: string; message: string },
   ) {
+    if (typeof input?.message !== 'string' || !input.message.trim()) {
+      throw new BadRequestException('message is required');
+    }
     const conversation = input.conversationId
       ? await this.conversations.findOne({ where: { id: input.conversationId, organizationId } })
       : await this.conversations.save(

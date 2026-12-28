@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Delete, Body, Param, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Delete, Body, Param, UseGuards, ParseUUIDPipe, Request } from '@nestjs/common';
 import { IsEmail, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -20,6 +20,13 @@ class AddEmailDto {
   @IsOptional()
   @IsIn(['contact', 'primary'])
   intent?: 'contact' | 'primary';
+}
+
+class SetPrimaryEmailDto {
+  /** Moving the sign-in address moves the account; the password confirms it is its owner. */
+  @IsString()
+  @MaxLength(200)
+  currentPassword: string;
 }
 
 class VerifyEmailDto {
@@ -52,20 +59,26 @@ export class UserEmailsController {
 
   @Post(':id/resend')
   @ApiOperation({ summary: 'Send another verification link' })
-  async resend(@CurrentUser() user: User, @Param('id') id: string) {
+  async resend(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) {
     await this.userEmails.resend(user.id, id);
     return this.userEmails.list(user.id);
   }
 
   @Post(':id/primary')
   @ApiOperation({ summary: 'Make a verified address the sign-in address' })
-  async setPrimary(@CurrentUser() user: User, @Param('id') id: string) {
-    return this.userEmails.setPrimary(user.id, id);
+  async setPrimary(
+    @CurrentUser() user: User,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: SetPrimaryEmailDto,
+    @Request() req: any,
+  ) {
+    const token = (req.headers?.authorization || '').replace(/^Bearer /, '') || undefined;
+    return this.userEmails.setPrimary(user.id, id, body.currentPassword, token);
   }
 
   @Delete(':id')
   @ApiOperation({ summary: 'Detach an address that is not the sign-in address' })
-  async remove(@CurrentUser() user: User, @Param('id') id: string) {
+  async remove(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) {
     return this.userEmails.remove(user.id, id);
   }
 }

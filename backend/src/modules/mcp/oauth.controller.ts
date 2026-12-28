@@ -24,12 +24,12 @@ export class OAuthDiscoveryController {
 
   // The suffixed form is what a client builds from the MCP URL's path; the bare
   // one is what it falls back to.
-  @Get(['oauth-protected-resource', 'oauth-protected-resource/*'])
+  @Get(['oauth-protected-resource', 'oauth-protected-resource/*path'])
   protectedResource(@Res() response: Response) {
     response.json(this.oauth.protectedResourceMetadata());
   }
 
-  @Get(['oauth-authorization-server', 'oauth-authorization-server/*', 'openid-configuration'])
+  @Get(['oauth-authorization-server', 'oauth-authorization-server/*path', 'openid-configuration'])
   authorizationServer(@Res() response: Response) {
     response.json(this.oauth.authorizationServerMetadata());
   }

@@ -8,9 +8,17 @@ import {
   Body,
   Query,
   UseGuards,
+  ParseUUIDPipe,
 } from '@nestjs/common';
+import { OptionalUuidPipe } from '../analytics/pipes/query-pipes';
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
-import { ContentCategoriesService, CategoryInput } from './content-categories.service';
+import { ContentCategoriesService } from './content-categories.service';
+import {
+  AddCategoryPostDto,
+  AddVariationDto,
+  CreateCategoryDto,
+  UpdateCategoryDto,
+} from './dto/content-category.dto';
 import { BestTimesService } from './best-times.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RoleGuard } from '../auth/guards/role.guard';
@@ -33,7 +41,10 @@ export class ContentCategoriesController {
   @RequirePermissions('categories:read')
   @ApiOperation({ summary: 'Categories, their posting times and queue depth' })
   @ApiQuery({ name: 'clientId', required: false })
-  findAll(@CurrentUser() user: User, @Query('clientId') clientId?: string) {
+  findAll(
+    @CurrentUser() user: User,
+    @Query('clientId', OptionalUuidPipe) clientId?: string,
+  ) {
     return this.service.findAll(user.organizationId, clientId);
   }
 
@@ -41,7 +52,7 @@ export class ContentCategoriesController {
   @RequirePermissions('categories:write')
   @ApiOperation({ summary: 'Create a category and its posting times' })
   @ApiResponse({ status: 201, description: 'Category created' })
-  create(@CurrentUser() user: User, @Body() body: CategoryInput) {
+  create(@CurrentUser() user: User, @Body() body: CreateCategoryDto) {
     return this.service.create(user.organizationId, body);
   }
 
@@ -52,7 +63,7 @@ export class ContentCategoriesController {
   @ApiQuery({ name: 'limit', required: false, type: Number })
   bestTimes(
     @CurrentUser() user: User,
-    @Query('socialAccountId') socialAccountId?: string,
+    @Query('socialAccountId', OptionalUuidPipe) socialAccountId?: string,
     @Query('limit') limit?: string,
   ) {
     return this.bestTimesService.suggest(user.organizationId, {
@@ -63,28 +74,28 @@ export class ContentCategoriesController {
 
   @Get(':id')
   @RequirePermissions('categories:read')
-  findOne(@CurrentUser() user: User, @Param('id') id: string) {
+  findOne(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) {
     return this.service.findOne(user.organizationId, id);
   }
 
   @Patch(':id')
   @RequirePermissions('categories:update')
   @ApiOperation({ summary: 'Rename a category, recolour it, or change its posting times' })
-  update(@CurrentUser() user: User, @Param('id') id: string, @Body() body: Partial<CategoryInput>) {
+  update(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string, @Body() body: UpdateCategoryDto) {
     return this.service.update(user.organizationId, id, body);
   }
 
   @Delete(':id')
   @RequirePermissions('categories:delete')
   @ApiOperation({ summary: 'Delete a category (its posts stay in the library)' })
-  remove(@CurrentUser() user: User, @Param('id') id: string) {
+  remove(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) {
     return this.service.remove(user.organizationId, id);
   }
 
   @Get(':id/queue')
   @RequirePermissions('categories:read')
   @ApiOperation({ summary: 'What is waiting in this category, in the order it goes out' })
-  queue(@CurrentUser() user: User, @Param('id') id: string) {
+  queue(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) {
     return this.service.queue(user.organizationId, id);
   }
 
@@ -93,16 +104,16 @@ export class ContentCategoriesController {
   @ApiOperation({ summary: 'Put a post into this category’s queue' })
   addPost(
     @CurrentUser() user: User,
-    @Param('id') id: string,
-    @Body() body: { postId: string; expiresAt?: string },
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: AddCategoryPostDto,
   ) {
-    return this.service.addPost(user.organizationId, id, body.postId, body.expiresAt);
+    return this.service.addPost(user.organizationId, id, body.postId, body.expiresAt ?? undefined);
   }
 
   @Delete('posts/:postId')
   @RequirePermissions('categories:update')
   @ApiOperation({ summary: 'Take a post out of its queue' })
-  removePost(@CurrentUser() user: User, @Param('postId') postId: string) {
+  removePost(@CurrentUser() user: User, @Param('postId', ParseUUIDPipe) postId: string) {
     return this.service.removePost(user.organizationId, postId);
   }
 
@@ -118,7 +129,7 @@ export class ContentCategoriesController {
   @Get('posts/:postId/variations')
   @RequirePermissions('categories:read')
   @ApiOperation({ summary: 'Alternative wordings rotated on each publish' })
-  listVariations(@CurrentUser() user: User, @Param('postId') postId: string) {
+  listVariations(@CurrentUser() user: User, @Param('postId', ParseUUIDPipe) postId: string) {
     return this.service.listVariations(user.organizationId, postId);
   }
 
@@ -126,8 +137,8 @@ export class ContentCategoriesController {
   @RequirePermissions('categories:update')
   addVariation(
     @CurrentUser() user: User,
-    @Param('postId') postId: string,
-    @Body() body: { content: string; mediaUrls?: string[] },
+    @Param('postId', ParseUUIDPipe) postId: string,
+    @Body() body: AddVariationDto,
   ) {
     return this.service.addVariation(user.organizationId, postId, body.content, body.mediaUrls);
   }
@@ -136,8 +147,8 @@ export class ContentCategoriesController {
   @RequirePermissions('categories:update')
   removeVariation(
     @CurrentUser() user: User,
-    @Param('postId') postId: string,
-    @Param('variationId') variationId: string,
+    @Param('postId', ParseUUIDPipe) postId: string,
+    @Param('variationId', ParseUUIDPipe) variationId: string,
   ) {
     return this.service.removeVariation(user.organizationId, postId, variationId);
   }

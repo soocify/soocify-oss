@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { OrganizationBranding } from './branding.entity';
 import { Organization } from '../organizations/entities/organization.entity';
+import { UpdateBrandingDto } from './dto/update-branding.dto';
 
 /** What a client needs to render an organization's branding. */
 export interface PublicBranding {
@@ -34,7 +35,7 @@ export class BrandingService {
     );
   }
 
-  async update(organizationId: string, input: Partial<OrganizationBranding>) {
+  async update(organizationId: string, input: UpdateBrandingDto) {
     const branding = await this.get(organizationId);
 
     // A changed sending address has to be proved again: verification belongs to
@@ -52,10 +53,11 @@ export class BrandingService {
     if (input.accentColor && !/^#[0-9a-f]{6}$/i.test(input.accentColor)) {
       throw new BadRequestException('Accent colour must be six-digit hex, like #1976d2');
     }
-    if (input.logoUrl) {
+    for (const url of [input.logoUrl, input.videoLogoUrl]) {
+      if (!url) continue;
       let validLogo = false;
       try {
-        const parsed = new URL(input.logoUrl);
+        const parsed = new URL(url);
         validLogo = parsed.protocol === 'https:' || parsed.protocol === 'http:';
       } catch {
         validLogo = false;
@@ -75,6 +77,15 @@ export class BrandingService {
       emailFooter: input.emailFooter ?? branding.emailFooter,
       customDomain: input.customDomain ?? branding.customDomain,
       hidePlatformBranding: input.hidePlatformBranding ?? branding.hidePlatformBranding,
+      videoLogoUrl: input.videoLogoUrl ?? branding.videoLogoUrl,
+      videoLogoPosition: input.videoLogoPosition ?? branding.videoLogoPosition,
+      videoLogoOpacity: input.videoLogoOpacity ?? branding.videoLogoOpacity,
+      videoFont: input.videoFont ?? branding.videoFont,
+      videoTextColor: input.videoTextColor ?? branding.videoTextColor,
+      videoCaptionBackground: input.videoCaptionBackground ?? branding.videoCaptionBackground,
+      videoCta: input.videoCta ?? branding.videoCta,
+      videoOutroEnabled: input.videoOutroEnabled ?? branding.videoOutroEnabled,
+      videoOutroSeconds: input.videoOutroSeconds ?? branding.videoOutroSeconds,
     });
 
     return this.brandingRepository.save(branding);

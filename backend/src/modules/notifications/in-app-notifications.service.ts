@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { OnEvent } from '@nestjs/event-emitter';
@@ -112,7 +112,11 @@ export class InAppNotificationsService {
       .where('n.user_id = :userId AND n.organization_id = :organizationId', { userId, organizationId })
       .orderBy('n.created_at', 'DESC')
       .take(limit + 1);
-    if (opts.before) qb.andWhere('n.created_at < :before', { before: new Date(opts.before) });
+    if (opts.before) {
+      const before = new Date(opts.before);
+      if (Number.isNaN(before.getTime())) throw new BadRequestException('before must be a valid ISO date');
+      qb.andWhere('n.created_at < :before', { before });
+    }
 
     const rows = await qb.getMany();
     const page = rows.slice(0, limit);

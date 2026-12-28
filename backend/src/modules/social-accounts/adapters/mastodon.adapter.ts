@@ -1,5 +1,5 @@
-import { headerText } from '../../../common/utils/header-text';
-import { publicFetchOptions } from '../../../common/utils/public-fetch';
+import { BadRequestException } from '@nestjs/common';
+import { PrivateAddressError, publicFetchOptions } from '../../../common/utils/public-fetch';
 import { Injectable } from '@nestjs/common';
 import axios from 'axios';
 import FormData from 'form-data';
@@ -28,6 +28,27 @@ import { extractApiError } from '../../../common/utils/api-error.util';
 const DEFAULT_INSTANCE = 'https://mastodon.social';
 
 /**
+ * The instance URL comes from the person connecting (or from a handle), so it is
+ * reduced to an https origin; every request to it also goes through
+ * publicFetchOptions, which refuses private and loopback addresses.
+ */
+export function safeInstanceUrl(raw: unknown): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(String(raw || '').trim());
+  } catch {
+    throw new BadRequestException('The Mastodon server address is not a valid URL.');
+  }
+  if (parsed.protocol !== 'https:') {
+    throw new BadRequestException('The Mastodon server address must start with https://');
+  }
+  if (parsed.username || parsed.password) {
+    throw new BadRequestException('The Mastodon server address cannot contain credentials.');
+  }
+  return parsed.origin;
+}
+
+/**
  * Mastodon adapter.
  *
  * Mastodon is federated: every instance is a separate server with its own OAuth
@@ -43,11 +64,9 @@ export class MastodonAdapter extends BasePlatformAdapter implements InboxCapable
   }
 
   private instanceUrl(account?: Partial<SocialAccount>): string {
-    return (
-      account?.metadata?.instanceUrl ||
-      process.env.MASTODON_INSTANCE_URL ||
-      DEFAULT_INSTANCE
-    ).replace(/\/+$/, '');
+    return safeInstanceUrl(
+      account?.metadata?.instanceUrl || process.env.MASTODON_INSTANCE_URL || DEFAULT_INSTANCE,
+    );
   }
 
   async connect(
@@ -56,11 +75,9 @@ export class MastodonAdapter extends BasePlatformAdapter implements InboxCapable
     clientId?: string,
   ): Promise<Partial<SocialAccount>> {
     try {
-      const instanceUrl = (
-        oauthData.metadata?.instanceUrl ||
-        process.env.MASTODON_INSTANCE_URL ||
-        DEFAULT_INSTANCE
-      ).replace(/\/+$/, '');
+      const instanceUrl = safeInstanceUrl(
+        oauthData.metadata?.instanceUrl || process.env.MASTODON_INSTANCE_URL || DEFAULT_INSTANCE,
+      );
 
       let accessToken = oauthData.accessToken;
 
@@ -76,7 +93,10 @@ export class MastodonAdapter extends BasePlatformAdapter implements InboxCapable
             code: oauthData.code,
             scope: 'read write',
           }).toString(),
-          { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } },
+          {
+            ...publicFetchOptions(`${instanceUrl}/oauth/token`),
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          },
         );
 
         accessToken = tokenResponse.data.access_token;
@@ -100,10 +120,17 @@ export class MastodonAdapter extends BasePlatformAdapter implements InboxCapable
           url: profile.url,
         },
       };
-    } catch (error) {
+    } catch (error: any) {
+      // An instance URL that is not https or points inward is the caller's mistake.
+      if (error instanceof PrivateAddressError || error?.code === 'EPRIVATEADDR' || error instanceof BadRequestException) {
+        throw error;
+      }
       const apiError = extractApiError(error, 'mastodon');
       this.logger.error(`Mastodon connection failed: ${apiError.message}`);
-      throw new Error(apiError.message);
+      // Keep the status so the caller can tell refused credentials from an outage.
+      throw Object.assign(new Error(apiError.message), {
+        response: error?.response ? { status: error.response.status } : undefined,
+      });
     }
   }
 
@@ -129,6 +156,7 @@ export class MastodonAdapter extends BasePlatformAdapter implements InboxCapable
           media_ids: mediaIds.length > 0 ? mediaIds : undefined,
         },
         {
+          ...publicFetchOptions(`${instanceUrl}/api/v1/statuses`),
           headers: {
             Authorization: `Bearer ${accessToken}`,
             // Guards against a retried request creating a duplicate status.
@@ -155,6 +183,7 @@ export class MastodonAdapter extends BasePlatformAdapter implements InboxCapable
       const response = await axios.get(
         `${instanceUrl}/api/v1/accounts/${account.accountId}/statuses`,
         {
+          ...publicFetchOptions(instanceUrl),
           params: { limit: 40, exclude_replies: true },
           headers: { Authorization: `Bearer ${account.accessToken}` },
         },
@@ -239,7 +268,7 @@ export class MastodonAdapter extends BasePlatformAdapter implements InboxCapable
 
     const response = await axios.get(
       `${instanceUrl}/api/v1/accounts/${profile.id}/statuses`,
-      { params: { limit: 40, exclude_replies: true, exclude_reblogs: true } },
+      { ...publicFetchOptions(instanceUrl), params: { limit: 40, exclude_replies: true, exclude_reblogs: true } },
     );
 
     return (response.data || [])
@@ -269,17 +298,21 @@ export class MastodonAdapter extends BasePlatformAdapter implements InboxCapable
     handle: string,
     account?: SocialAccount,
   ): { instanceUrl: string; acct: string } {
-    const bare = handle.replace(/^@/, '');
+    const bare = String(handle || '').trim().replace(/^@/, '');
     const [name, domain] = bare.split('@');
+    if (domain && !/^[a-z0-9.-]+(:\d+)?$/i.test(domain)) {
+      throw new BadRequestException('That Mastodon handle has an invalid server name.');
+    }
 
     return {
-      instanceUrl: domain ? `https://${domain}` : this.instanceUrl(account as SocialAccount),
+      instanceUrl: domain ? safeInstanceUrl(`https://${domain}`) : this.instanceUrl(account as SocialAccount),
       acct: domain ? bare : name,
     };
   }
 
   private async lookupAccount(instanceUrl: string, acct: string): Promise<any> {
     const response = await axios.get(`${instanceUrl}/api/v1/accounts/lookup`, {
+      ...publicFetchOptions(instanceUrl),
       params: { acct },
     });
     return response.data;
@@ -306,6 +339,7 @@ export class MastodonAdapter extends BasePlatformAdapter implements InboxCapable
     accessToken: string,
   ): Promise<Record<string, any>> {
     const response = await axios.get(`${instanceUrl}/api/v1/accounts/verify_credentials`, {
+      ...publicFetchOptions(instanceUrl),
       headers: { Authorization: `Bearer ${accessToken}` },
     });
     return response.data;
@@ -322,10 +356,11 @@ export class MastodonAdapter extends BasePlatformAdapter implements InboxCapable
 
       form.append('file', Buffer.from(download.data), {
         filename: mediaUrl.split('/').pop()?.split('?')[0] || 'upload',
-        contentType: headerText(download.headers['content-type']) || 'application/octet-stream',
+        contentType: String(download.headers['content-type'] || '') || 'application/octet-stream',
       });
 
       const response = await axios.post(`${instanceUrl}/api/v2/media`, form, {
+        ...publicFetchOptions(instanceUrl),
         headers: { ...form.getHeaders(), Authorization: `Bearer ${accessToken}` },
         maxBodyLength: Infinity,
         maxContentLength: Infinity,
@@ -373,6 +408,7 @@ export class MastodonAdapter extends BasePlatformAdapter implements InboxCapable
       const instanceUrl = this.instanceUrl(account);
 
       const response = await axios.get(`${instanceUrl}/api/v1/notifications`, {
+        ...publicFetchOptions(instanceUrl),
         params: { types: ['mention'], limit: 50 },
         headers: { Authorization: `Bearer ${accessToken}` },
       });
@@ -440,7 +476,7 @@ export class MastodonAdapter extends BasePlatformAdapter implements InboxCapable
         // Keep a private conversation private.
         visibility: channel === InboxChannel.DM ? 'direct' : 'public',
       },
-      { headers: { Authorization: `Bearer ${accessToken}` } },
+      { ...publicFetchOptions(instanceUrl), headers: { Authorization: `Bearer ${accessToken}` } },
     );
 
     return { externalId: response.data.id, sentAt: new Date(response.data.created_at) };

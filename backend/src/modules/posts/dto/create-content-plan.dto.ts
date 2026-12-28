@@ -45,6 +45,7 @@ export class CreateContentPlanDto {
   @ApiPropertyOptional({
     description: 'Details about frequency (e.g., dayOfWeek, dayOfMonth)',
     type: 'object',
+    additionalProperties: true,
   })
   @IsOptional()
   @IsObject()

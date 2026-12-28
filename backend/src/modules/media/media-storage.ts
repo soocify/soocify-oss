@@ -58,6 +58,8 @@ export interface MediaStorage {
     key: string,
     mimeType: string,
     expiresInSeconds: number,
+    /** When given, the exact byte count is signed: R2 refuses a PUT of any other size. */
+    contentLength?: number,
   ): Promise<PresignedUpload | null>;
   /** Whether an object actually exists, and how big it is. */
   head?(key: string): Promise<{ size: number; mimeType: string | null } | null>;

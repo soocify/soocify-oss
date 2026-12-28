@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, UseGuards, ParseUUIDPipe } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../../common/guards/permissions.guard';
@@ -6,6 +6,7 @@ import { RequirePermissions } from '../../../common/decorators/require-permissio
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { User } from '../../users/entities/user.entity';
 import { AiChatService } from './ai-chat.service';
+import { SendChatMessageDto } from './dto/send-chat-message.dto';
 
 @ApiTags('ai-chat')
 @Controller('ai/chat')
@@ -24,7 +25,7 @@ export class AiChatController {
   @Get('conversations/:id')
   @RequirePermissions('posts:read')
   @ApiOperation({ summary: 'One conversation, with its messages and proposed actions' })
-  transcript(@CurrentUser() user: User, @Param('id') id: string) {
+  transcript(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) {
     return this.chat.transcript(user.organizationId, id);
   }
 
@@ -33,7 +34,7 @@ export class AiChatController {
   @ApiOperation({ summary: 'Say something; returns the reply and anything it proposes' })
   send(
     @CurrentUser() user: User,
-    @Body() body: { conversationId?: string; message: string },
+    @Body() body: SendChatMessageDto,
   ) {
     return this.chat.send(user.organizationId, user.id, body);
   }
@@ -41,14 +42,14 @@ export class AiChatController {
   @Post('actions/:id/confirm')
   @RequirePermissions('posts:write')
   @ApiOperation({ summary: 'Agree to a proposed action, which then runs' })
-  confirm(@CurrentUser() user: User, @Param('id') id: string) {
+  confirm(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) {
     return this.chat.confirm(user.organizationId, user.id, id);
   }
 
   @Post('actions/:id/always-allow')
   @RequirePermissions('posts:write')
   @ApiOperation({ summary: 'Run this action, and stop asking about that tool' })
-  async alwaysAllow(@CurrentUser() user: User, @Param('id') id: string) {
+  async alwaysAllow(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) {
     // The preference is saved before the action runs, deliberately.
     //
     // Confirming throws when the action itself fails — a channel beyond the
@@ -60,8 +61,9 @@ export class AiChatController {
   }
 
   @Post('actions/:id/reject')
+  @RequirePermissions('posts:write')
   @ApiOperation({ summary: 'Decline a proposed action' })
-  reject(@CurrentUser() user: User, @Param('id') id: string) {
+  reject(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) {
     return this.chat.reject(user.organizationId, id);
   }
 }

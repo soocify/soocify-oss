@@ -53,11 +53,19 @@ export class DeveloperService {
    */
   async createKey(
     organizationId: string,
-    input: { name: string; scopes?: string[]; expiresAt?: string },
+    input: { name: string; scopes?: string[]; expiresAt?: string | null },
     userId?: string,
   ) {
     if (!input.name?.trim()) {
       throw new BadRequestException('Give the key a name, so you know what to revoke later');
+    }
+
+    let expiresAt: Date | null = null;
+    if (input.expiresAt) {
+      expiresAt = new Date(input.expiresAt);
+      if (Number.isNaN(expiresAt.getTime())) {
+        throw new BadRequestException('expiresAt must be a valid ISO date');
+      }
     }
 
     const secret = randomBytes(24).toString('base64url');
@@ -70,7 +78,7 @@ export class DeveloperService {
         keyHash: this.hashKey(key),
         keyPrefix: key.slice(0, 11),
         scopes: input.scopes?.length ? input.scopes : ['posts:read'],
-        expiresAt: input.expiresAt ? new Date(input.expiresAt) : null,
+        expiresAt,
         createdById: userId || null,
       }),
     );

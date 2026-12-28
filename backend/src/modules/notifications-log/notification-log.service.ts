@@ -161,7 +161,7 @@ export class NotificationLogService {
       .createQueryBuilder('log')
       .where('log.organizationId = :organizationId', { organizationId })
       .orderBy('log.createdAt', 'DESC')
-      .limit(Math.min(options.limit || 100, 500));
+      .limit(Math.min(Math.max(Math.trunc(Number(options.limit)) || 100, 1), 500));
 
     if (options.relatedId) {
       query.andWhere('log.relatedId = :relatedId', { relatedId: options.relatedId });

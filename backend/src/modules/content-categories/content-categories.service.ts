@@ -5,13 +5,15 @@ import { ContentCategory } from './entities/content-category.entity';
 import { CategoryTimeSlot } from './entities/category-time-slot.entity';
 import { PostVariation } from './entities/post-variation.entity';
 import { Post } from '../posts/entities/post.entity';
+import { HashtagCollection } from '../content-sources/entities/hashtag-collection.entity';
+import { Client } from '../clients/entities/client.entity';
 import { PostStatus } from '../../common/enums';
 import { ContentQueueService } from './content-queue.service';
 import { SubscriptionLimitsService } from '../subscriptions/subscription-limits.service';
 
 export interface CategoryInput {
   name: string;
-  description?: string;
+  description?: string | null;
   color?: string;
   recycle?: boolean;
   /**
@@ -38,6 +40,23 @@ export class ContentCategoriesService {
     private readonly queueService: ContentQueueService,
     private readonly limits: SubscriptionLimitsService,
   ) {}
+
+  /** A hashtag set must belong to the same organization as the category. */
+  private async assertHashtagCollection(organizationId: string, id: string | null | undefined) {
+    if (!id) return;
+    const found = await this.categoryRepository.manager.getRepository(HashtagCollection).exist({
+      where: { id, organizationId },
+    });
+    if (!found) throw new NotFoundException('Hashtag collection not found');
+  }
+
+  private async assertClient(organizationId: string, id: string | null | undefined) {
+    if (!id) return;
+    const found = await this.categoryRepository.manager.getRepository(Client).exist({
+      where: { id, organizationId },
+    });
+    if (!found) throw new NotFoundException('Client not found');
+  }
 
   /** Categories with their slots and how many posts are waiting in each. */
   async findAll(organizationId: string, clientId?: string) {
@@ -103,6 +122,8 @@ export class ContentCategoriesService {
     // Before anything is written, so a refusal leaves no half-made category.
     await this.limits.assertCapability(organizationId, 'hasContentQueue', 'Content queues');
     await this.limits.checkLibraryLimit(organizationId, 'categories');
+    await this.assertHashtagCollection(organizationId, input.hashtagCollectionId);
+    await this.assertClient(organizationId, input.clientId);
 
     const category = await this.categoryRepository.save(
       this.categoryRepository.create({
@@ -125,6 +146,7 @@ export class ContentCategoriesService {
 
   async update(organizationId: string, id: string, input: Partial<CategoryInput>) {
     const category = await this.findOne(organizationId, id);
+    await this.assertHashtagCollection(organizationId, input.hashtagCollectionId);
 
     Object.assign(category, {
       name: input.name ?? category.name,
@@ -195,6 +217,7 @@ export class ContentCategoriesService {
 
   /** Put a post into a category's queue, at the back. */
   async addPost(organizationId: string, categoryId: string, postId: string, expiresAt?: string) {
+    if (!postId) throw new BadRequestException('postId is required');
     const category = await this.findOne(organizationId, categoryId);
 
     const post = await this.postRepository.findOne({ where: { id: postId, organizationId } });

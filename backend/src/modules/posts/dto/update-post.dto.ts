@@ -73,6 +73,7 @@ export class UpdatePostDto {
   @ApiPropertyOptional({
     description: 'Details about frequency',
     type: 'object',
+    additionalProperties: true,
   })
   @IsOptional()
   @IsObject()

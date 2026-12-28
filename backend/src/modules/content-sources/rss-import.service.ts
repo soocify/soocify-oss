@@ -223,7 +223,7 @@ export class RssImportService {
     // item published with none at all, which on Instagram and TikTok gives away most
     // of its reach — the feed, the category and the hashtag set were three features
     // that never met.
-    const hashtags = await this.hashtagsForCategory(feed.categoryId);
+    const hashtags = await this.hashtagsForCategory(feed.organizationId, feed.categoryId);
 
     const post = await this.postRepository.save(
       this.postRepository.create({
@@ -267,14 +267,21 @@ export class RssImportService {
    * set updates what future posts carry. Posts already made keep the tags they were
    * given — they may have been edited since, and rewriting them would discard that.
    */
-  private async hashtagsForCategory(categoryId: string | null): Promise<string[]> {
+  private async hashtagsForCategory(
+    organizationId: string,
+    categoryId: string | null,
+  ): Promise<string[]> {
     if (!categoryId) return [];
 
     const category = await this.categoryRepository.findOne({
-      where: { id: categoryId },
+      where: { id: categoryId, organizationId },
       relations: ['hashtagCollection'],
     });
 
+    // A set from another organization is never applied, even if one was attached.
+    if (category?.hashtagCollection && category.hashtagCollection.organizationId !== organizationId) {
+      return [];
+    }
     return category?.hashtagCollection?.hashtags ?? [];
   }
 

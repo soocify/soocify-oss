@@ -120,6 +120,7 @@ export class CreatePostDto {
   @ApiPropertyOptional({
     description: 'TikTok Content Sharing Guidelines options (privacy, interactions, commercial disclosure)',
     type: 'object',
+    additionalProperties: true,
   })
   @IsOptional()
   @IsObject()

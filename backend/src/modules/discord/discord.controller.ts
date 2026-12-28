@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, Res, UseGuards, ParseUUIDPipe } from '@nestjs/common';
+import { OptionalUuidPipe } from '../analytics/pipes/query-pipes';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Response } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -39,7 +40,7 @@ export class DiscordController {
   @Get('install-url')
   @RequirePermissions('social_accounts:write')
   @ApiOperation({ summary: 'Link that adds the Soocify bot to a Discord server' })
-  installUrl(@CurrentUser() user: User, @Query('clientId') clientId?: string, @Query('manage') manage?: string) {
+  installUrl(@CurrentUser() user: User, @Query('clientId', OptionalUuidPipe) clientId?: string, @Query('manage') manage?: string) {
     return { url: this.discord.installUrl(user.organizationId, user.id, clientId || undefined, manage === 'true' || manage === '1') };
   }
 
@@ -78,19 +79,19 @@ export class DiscordController {
 
   @Get('accounts/:id/channels')
   @RequirePermissions('posts:read')
-  channels(@CurrentUser() user: User, @Param('id') id: string) {
+  channels(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) {
     return this.discord.channels(user.organizationId, id);
   }
 
   @Patch('accounts/:id/channel')
   @RequirePermissions('social_accounts:write')
-  setChannel(@CurrentUser() user: User, @Param('id') id: string, @Body() body: { channelId: string }) {
+  setChannel(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string, @Body() body: { channelId: string }) {
     return this.discord.setDefaultChannel(user.organizationId, id, body?.channelId);
   }
 
   @Get('accounts/:id/stats')
   @RequirePermissions('analytics:read')
-  stats(@CurrentUser() user: User, @Param('id') id: string) {
+  stats(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) {
     return this.discord.stats(user.organizationId, id);
   }
 
@@ -98,7 +99,7 @@ export class DiscordController {
   @RequirePermissions('posts:write')
   send(
     @CurrentUser() user: User,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() body: { channelId?: string; content: string; mediaUrls?: string[]; replyTo?: string },
   ) {
     return this.discord.sendMessage(user.organizationId, id, body || ({} as any));
@@ -106,7 +107,7 @@ export class DiscordController {
 
   @Get('accounts/:id/channels/:channelId/messages')
   @RequirePermissions('posts:read')
-  messages(@CurrentUser() user: User, @Param('id') id: string, @Param('channelId') channelId: string, @Query('limit') limit?: string) {
+  messages(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string, @Param('channelId') channelId: string, @Query('limit') limit?: string) {
     return this.discord.recentMessages(user.organizationId, id, channelId, Number(limit) || 25);
   }
 
@@ -114,7 +115,7 @@ export class DiscordController {
   @RequirePermissions('posts:write')
   edit(
     @CurrentUser() user: User,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Param('channelId') channelId: string,
     @Param('messageId') messageId: string,
     @Body() body: { content: string },
@@ -124,49 +125,49 @@ export class DiscordController {
 
   @Delete('accounts/:id/channels/:channelId/messages/:messageId')
   @RequirePermissions('posts:write')
-  remove(@CurrentUser() user: User, @Param('id') id: string, @Param('channelId') channelId: string, @Param('messageId') messageId: string) {
+  remove(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string, @Param('channelId') channelId: string, @Param('messageId') messageId: string) {
     return this.discord.deleteMessage(user.organizationId, id, channelId, messageId);
   }
 
   @Put('accounts/:id/channels/:channelId/pins/:messageId')
   @RequirePermissions('posts:write')
-  pin(@CurrentUser() user: User, @Param('id') id: string, @Param('channelId') channelId: string, @Param('messageId') messageId: string) {
+  pin(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string, @Param('channelId') channelId: string, @Param('messageId') messageId: string) {
     return this.discord.pin(user.organizationId, id, channelId, messageId, true);
   }
 
   @Delete('accounts/:id/channels/:channelId/pins/:messageId')
   @RequirePermissions('posts:write')
-  unpin(@CurrentUser() user: User, @Param('id') id: string, @Param('channelId') channelId: string, @Param('messageId') messageId: string) {
+  unpin(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string, @Param('channelId') channelId: string, @Param('messageId') messageId: string) {
     return this.discord.pin(user.organizationId, id, channelId, messageId, false);
   }
 
   @Get('accounts/:id/events')
   @RequirePermissions('posts:read')
-  events(@CurrentUser() user: User, @Param('id') id: string) {
+  events(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) {
     return this.discord.events(user.organizationId, id);
   }
 
   @Post('accounts/:id/events')
   @RequirePermissions('posts:write')
-  createEvent(@CurrentUser() user: User, @Param('id') id: string, @Body() body: any) {
+  createEvent(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string, @Body() body: any) {
     return this.discord.createEvent(user.organizationId, id, body || {});
   }
 
   @Delete('accounts/:id/events/:eventId')
   @RequirePermissions('posts:write')
-  deleteEvent(@CurrentUser() user: User, @Param('id') id: string, @Param('eventId') eventId: string) {
+  deleteEvent(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string, @Param('eventId') eventId: string) {
     return this.discord.deleteEvent(user.organizationId, id, eventId);
   }
 
   @Get('accounts/:id/roles')
   @RequirePermissions('social_accounts:read')
-  roles(@CurrentUser() user: User, @Param('id') id: string) {
+  roles(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) {
     return this.discord.roles(user.organizationId, id);
   }
 
   @Get('accounts/:id/members')
   @RequirePermissions('social_accounts:write')
-  members(@CurrentUser() user: User, @Param('id') id: string, @Query('q') q: string) {
+  members(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string, @Query('q') q: string) {
     return this.discord.findMembers(user.organizationId, id, q);
   }
 
@@ -174,7 +175,7 @@ export class DiscordController {
   @RequirePermissions('social_accounts:write')
   moderate(
     @CurrentUser() user: User,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() body: { action: ModerationAction; userId: string; minutes?: number; roleId?: string; reason?: string; deleteMessageHours?: number },
   ) {
     return this.discord.moderate(user.organizationId, id, body);
@@ -184,25 +185,25 @@ export class DiscordController {
 
   @Get('accounts/:id/structure')
   @RequirePermissions('social_accounts:read')
-  structure(@CurrentUser() user: User, @Param('id') id: string) {
+  structure(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) {
     return this.discord.structure(user.organizationId, id);
   }
 
   @Post('accounts/:id/channels')
   @RequirePermissions('social_accounts:write')
-  createChannel(@CurrentUser() user: User, @Param('id') id: string, @Body() body: ChannelInput) {
+  createChannel(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string, @Body() body: ChannelInput) {
     return this.discord.createChannel(user.organizationId, id, body || {});
   }
 
   @Patch('accounts/:id/channels/:channelId')
   @RequirePermissions('social_accounts:write')
-  updateChannel(@CurrentUser() user: User, @Param('id') id: string, @Param('channelId') channelId: string, @Body() body: ChannelInput) {
+  updateChannel(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string, @Param('channelId') channelId: string, @Body() body: ChannelInput) {
     return this.discord.updateChannel(user.organizationId, id, channelId, body || {});
   }
 
   @Delete('accounts/:id/channels/:channelId')
   @RequirePermissions('social_accounts:write')
-  deleteChannel(@CurrentUser() user: User, @Param('id') id: string, @Param('channelId') channelId: string) {
+  deleteChannel(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string, @Param('channelId') channelId: string) {
     return this.discord.deleteChannel(user.organizationId, id, channelId);
   }
 
@@ -210,7 +211,7 @@ export class DiscordController {
   @RequirePermissions('social_accounts:write')
   channelAccess(
     @CurrentUser() user: User,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Param('channelId') channelId: string,
     @Body() body: { roleId?: string; allow?: string[]; deny?: string[]; reset?: boolean },
   ) {
@@ -219,55 +220,55 @@ export class DiscordController {
 
   @Post('accounts/:id/roles')
   @RequirePermissions('social_accounts:write')
-  createRole(@CurrentUser() user: User, @Param('id') id: string, @Body() body: RoleInput) {
+  createRole(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string, @Body() body: RoleInput) {
     return this.discord.createRole(user.organizationId, id, body || {});
   }
 
   @Patch('accounts/:id/roles/:roleId')
   @RequirePermissions('social_accounts:write')
-  updateRole(@CurrentUser() user: User, @Param('id') id: string, @Param('roleId') roleId: string, @Body() body: RoleInput) {
+  updateRole(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string, @Param('roleId') roleId: string, @Body() body: RoleInput) {
     return this.discord.updateRole(user.organizationId, id, roleId, body || {});
   }
 
   @Delete('accounts/:id/roles/:roleId')
   @RequirePermissions('social_accounts:write')
-  deleteRole(@CurrentUser() user: User, @Param('id') id: string, @Param('roleId') roleId: string) {
+  deleteRole(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string, @Param('roleId') roleId: string) {
     return this.discord.deleteRole(user.organizationId, id, roleId);
   }
 
   @Post('accounts/:id/rules')
   @RequirePermissions('social_accounts:write')
-  rules(@CurrentUser() user: User, @Param('id') id: string, @Body() body: { rules: string[]; title?: string; channelId?: string }) {
+  rules(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string, @Body() body: { rules: string[]; title?: string; channelId?: string }) {
     return this.discord.postRules(user.organizationId, id, body || ({} as any));
   }
 
   @Get('accounts/:id/automod')
   @RequirePermissions('social_accounts:read')
-  automod(@CurrentUser() user: User, @Param('id') id: string) {
+  automod(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) {
     return this.discord.autoModRules(user.organizationId, id);
   }
 
   @Post('accounts/:id/automod')
   @RequirePermissions('social_accounts:write')
-  createAutomod(@CurrentUser() user: User, @Param('id') id: string, @Body() body: { preset: AutoModPreset } & Record<string, any>) {
+  createAutomod(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string, @Body() body: { preset: AutoModPreset } & Record<string, any>) {
     return this.discord.createAutoModRule(user.organizationId, id, body);
   }
 
   @Delete('accounts/:id/automod/:ruleId')
   @RequirePermissions('social_accounts:write')
-  deleteAutomod(@CurrentUser() user: User, @Param('id') id: string, @Param('ruleId') ruleId: string) {
+  deleteAutomod(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string, @Param('ruleId') ruleId: string) {
     return this.discord.deleteAutoModRule(user.organizationId, id, ruleId);
   }
 
   @Patch('accounts/:id/server')
   @RequirePermissions('social_accounts:write')
-  updateServer(@CurrentUser() user: User, @Param('id') id: string, @Body() body: any) {
+  updateServer(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string, @Body() body: any) {
     return this.discord.updateServer(user.organizationId, id, body || {});
   }
 
   @Post('accounts/:id/invites')
   @RequirePermissions('posts:write')
-  invite(@CurrentUser() user: User, @Param('id') id: string, @Body() body: { channelId?: string; maxAgeHours?: number; maxUses?: number }) {
+  invite(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string, @Body() body: { channelId?: string; maxAgeHours?: number; maxUses?: number }) {
     return this.discord.createInvite(user.organizationId, id, body || {});
   }
 }

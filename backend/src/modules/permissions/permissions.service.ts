@@ -382,7 +382,15 @@ export class PermissionsService implements OnModuleInit {
     description?: string;
   }>): Promise<SidebarItem[]> {
     // Clear existing items
-    await this.sidebarItemRepository.delete({});
+    // delete({}) is refused by TypeORM 0.3 (empty criteria); a query-builder delete is not.
+    // Per-user sidebar rows point at the items and are no longer used (the menu is
+    // derived from permissions); they go first so the foreign key does not refuse.
+    await this.sidebarItemRepository.manager
+      .createQueryBuilder()
+      .delete()
+      .from('user_sidebar_access')
+      .execute();
+    await this.sidebarItemRepository.createQueryBuilder().delete().execute();
 
     const created: SidebarItem[] = [];
     for (const itemData of items) {

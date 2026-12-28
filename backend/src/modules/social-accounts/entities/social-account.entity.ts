@@ -4,7 +4,7 @@ import { BaseEntity } from '../../../common/entities/base.entity';
 import { PlatformType } from '../../../common/enums';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { Client } from '../../clients/entities/client.entity';
-import { EncryptionService } from '../../../common/services/encryption.service';
+import { metadataTransformer, tokenTransformer } from './token-cipher';
 
 // Database column names (snake_case)
 type SocialAccountColumns = {
@@ -75,10 +75,11 @@ export class SocialAccount extends BaseEntity {
   @Column({ type: 'varchar', length: 255, name: COLUMNS.ACCOUNT_ID })
   accountId: string;
 
-  @Column({ type: 'text', nullable: true, name: COLUMNS.ACCESS_TOKEN })
+  // Encrypted at rest (AES-256-GCM, ENCRYPTION_KEY); legacy plaintext rows still read.
+  @Column({ type: 'text', nullable: true, name: COLUMNS.ACCESS_TOKEN, transformer: tokenTransformer })
   accessToken: string;
 
-  @Column({ type: 'text', nullable: true, name: COLUMNS.REFRESH_TOKEN })
+  @Column({ type: 'text', nullable: true, name: COLUMNS.REFRESH_TOKEN, transformer: tokenTransformer })
   refreshToken: string | undefined;
 
   @Column({ type: 'timestamptz', nullable: true, name: COLUMNS.TOKEN_EXPIRES_AT })
@@ -96,7 +97,8 @@ export class SocialAccount extends BaseEntity {
   @Column({ type: 'timestamptz', nullable: true, name: COLUMNS.LAST_SYNCED_AT })
   lastSyncedAt: Date;
 
-  @Column({ type: 'jsonb', nullable: true, default: {} })
+  // userAccessToken, appPassword and the Bluesky DPoP private key are encrypted inside.
+  @Column({ type: 'jsonb', nullable: true, default: {}, transformer: metadataTransformer })
   metadata: Record<string, any>;
 
   /**
@@ -118,14 +120,6 @@ export class SocialAccount extends BaseEntity {
   /** The token as loaded, to notice a new one on save. Not a column. */
   private declare loadedAccessToken?: string;
 
-  // Temporary fields for decrypted tokens (not stored in DB)
-  private tempAccessToken: string;
-  private tempRefreshToken: string | undefined;
-  private isTokenDecrypted = false;
-
-  /**
-   * TokenEncryptionAgent Hook: Encrypt tokens before saving to database
-   */
   /**
    * A new token means the account was reconnected (or refreshed), so whatever broke
    * the last one no longer applies. Every connect and refresh path saves the account
@@ -140,63 +134,12 @@ export class SocialAccount extends BaseEntity {
     }
   }
 
-  @BeforeInsert()
-  @BeforeUpdate()
-  encryptTokens() {
-    // Only encrypt if tokens are in plain text (not already encrypted)
-    // For now, we'll skip auto-encryption to avoid breaking existing flow
-    // This will be enabled after environment setup
-    /*
-    if (this.accessToken && !this.accessToken.includes(':')) {
-      const encryptionService = new EncryptionService(null as any); // Will be injected properly
-      try {
-        this.accessToken = encryptionService.encrypt(this.accessToken);
-      } catch (error) {
-        console.warn('[TokenEncryptionAgent] Encryption skipped - ensure ENCRYPTION_KEY is set');
-      }
-    }
-
-    if (this.refreshToken && !this.refreshToken.includes(':')) {
-      const encryptionService = new EncryptionService(null as any);
-      try {
-        this.refreshToken = encryptionService.encrypt(this.refreshToken);
-      } catch (error) {
-        console.warn('[TokenEncryptionAgent] Encryption skipped - ensure ENCRYPTION_KEY is set');
-      }
-    }
-    */
-  }
-
   /**
-   * TokenEncryptionAgent Hook: Decrypt tokens after loading from database
+   * Tokens are encrypted by the column transformers (see token-cipher.ts); by the
+   * time AfterLoad runs they are already plaintext.
    */
   @AfterLoad()
   decryptTokens() {
-    // Only decrypt if tokens appear to be encrypted (contain ':' separator)
-    // For now, decryption is disabled to match encryption being disabled
-    /*
-    if (this.accessToken && this.accessToken.includes(':')) {
-      const encryptionService = new EncryptionService(null as any);
-      try {
-        this.tempAccessToken = encryptionService.decrypt(this.accessToken);
-        this.accessToken = this.tempAccessToken;
-      } catch (error) {
-        console.warn('[TokenEncryptionAgent] Decryption skipped');
-      }
-    }
-
-    if (this.refreshToken && this.refreshToken.includes(':')) {
-      const encryptionService = new EncryptionService(null as any);
-      try {
-        this.tempRefreshToken = encryptionService.decrypt(this.refreshToken);
-        this.refreshToken = this.tempRefreshToken;
-      } catch (error) {
-        console.warn('[TokenEncryptionAgent] Decryption skipped');
-      }
-    }
-    */
-
-    this.isTokenDecrypted = true;
     // Non-enumerable: account objects are spread into API responses with the token
     // fields removed by name, and a plain property holding the token would ride along.
     Object.defineProperty(this, 'loadedAccessToken', {

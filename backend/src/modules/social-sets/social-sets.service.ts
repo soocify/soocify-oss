@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { Client } from '../clients/entities/client.entity';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { SocialSet } from './entities/social-set.entity';
@@ -35,6 +36,7 @@ export class SocialSetsService {
     const count = await this.sets.count({ where: { organizationId } });
     if (count >= MAX_SETS) throw new BadRequestException(`A workspace can have up to ${MAX_SETS} social sets.`);
     const name = this.cleanName(input.name);
+    await this.assertClient(organizationId, input.clientId);
     const accountIds = await this.validAccounts(organizationId, input.accountIds);
     const set = this.sets.create({
       organizationId,
@@ -56,6 +58,7 @@ export class SocialSetsService {
     if (input.color !== undefined) set.color = this.cleanColor(input.color);
     if (input.emoji !== undefined) set.emoji = input.emoji ? String(input.emoji).slice(0, 8) : null;
     if (input.accountIds !== undefined) set.accountIds = await this.validAccounts(organizationId, input.accountIds);
+    if (input.clientId) await this.assertClient(organizationId, input.clientId);
     if (input.clientId !== undefined) set.clientId = input.clientId || null;
     return this.sets.save(set);
   }
@@ -65,7 +68,8 @@ export class SocialSetsService {
   }
 
   async remove(organizationId: string, id: string): Promise<void> {
-    await this.sets.delete({ id, organizationId });
+    const result = await this.sets.delete({ id, organizationId });
+    if (!result.affected) throw new NotFoundException('That social set no longer exists.');
   }
 
   private cleanName(name?: string): string {
@@ -76,6 +80,12 @@ export class SocialSetsService {
 
   private cleanColor(color?: string): string {
     return /^#[0-9a-f]{3,8}$/i.test(color || '') ? (color as string) : '#F97316';
+  }
+
+  private async assertClient(organizationId: string, clientId?: string | null): Promise<void> {
+    if (!clientId) return;
+    const found = await this.sets.manager.getRepository(Client).exist({ where: { id: clientId, organizationId } });
+    if (!found) throw new NotFoundException('Client not found');
   }
 
   /** Only this workspace's accounts can go in its sets. */
