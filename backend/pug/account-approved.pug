@@ -1,0 +1,17 @@
+//- Sent when a platform admin approves an account for publishing.
+//- Locals: firstName, organizationName, dashboardUrl
+extends layout.pug
+
+block content
+  p Hi #{firstName},
+  p
+    | #[strong #{organizationName}] has been approved. Publishing is now unlocked —
+    | anything you already scheduled will go out at its scheduled time.
+  .info-section
+    p
+      strong What you can do now
+    p 1. Publish a post straight away
+    p 2. Let your scheduled posts run
+    p 3. Connect any remaining social accounts
+  if dashboardUrl
+    a.button(href=dashboardUrl) Open your dashboard

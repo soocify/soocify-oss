@@ -1,0 +1,902 @@
+<title>Soocify Design System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+
+<style>
+  /*
+   * This page is a specimen: it is set in the system it documents, so it uses
+   * only what the system owns — Inter, the product's tokens, borders instead of
+   * shadows. A design system page styled in something else is a brochure.
+   */
+  :root {
+    --canvas: #faf9f5;
+    --surface: #ffffff;
+    --surface-muted: #f4f2ec;
+    --surface-sunken: #efece4;
+
+    --border: #e5e2da;
+    --border-strong: #d6d2c7;
+
+    --text: #1c1c1a;
+    --text-muted: #6e6b66;
+    --text-subtle: #96928a;
+    --text-inverse: #ffffff;
+
+    --accent: #a7dd8f;
+    --accent-hover: #97d37c;
+    --accent-text: #17371f;
+
+    --brand: #2c4bff;
+    --brand-hover: #1f39d4;
+
+    --success: #2f8f4e;
+    --warning: #b3701a;
+    --danger: #c4372f;
+    --info: #2c6fbf;
+
+    --success-surface: #e9f6ec;
+    --warning-surface: #fdf3e3;
+    --danger-surface: #fbebea;
+    --info-surface: #eaf1fb;
+
+    --radius: 10px;
+    --radius-lg: 14px;
+    --shadow-pop: 0 6px 24px rgba(28, 28, 26, 0.1), 0 1px 2px rgba(28, 28, 26, 0.06);
+
+    --sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  /* The un-stamped default: only prefers-color-scheme separates the two here,
+     and an explicit light choice must still beat a dark operating system. */
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --canvas: #16171a;
+      --surface: #1e2024;
+      --surface-muted: #24262b;
+      --surface-sunken: #131417;
+
+      --border: #2f323a;
+      --border-strong: #3d414b;
+
+      --text: #f2f1ee;
+      --text-muted: #a8a6a1;
+      --text-subtle: #7b7973;
+      --text-inverse: #16171a;
+
+      --accent: #7cc165;
+      --accent-hover: #8ecd78;
+      --accent-text: #0f2413;
+
+      --brand: #7d93ff;
+      --brand-hover: #93a6ff;
+
+      --success: #6dd18f;
+      --warning: #e0a44a;
+      --danger: #f08279;
+      --info: #7fb0f0;
+
+      --success-surface: #16281c;
+      --warning-surface: #2b2013;
+      --danger-surface: #2c1917;
+      --info-surface: #16233a;
+
+      --shadow-pop: 0 6px 24px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.3);
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --canvas: #16171a;
+    --surface: #1e2024;
+    --surface-muted: #24262b;
+    --surface-sunken: #131417;
+
+    --border: #2f323a;
+    --border-strong: #3d414b;
+
+    --text: #f2f1ee;
+    --text-muted: #a8a6a1;
+    --text-subtle: #7b7973;
+    --text-inverse: #16171a;
+
+    --accent: #7cc165;
+    --accent-hover: #8ecd78;
+    --accent-text: #0f2413;
+
+    --brand: #7d93ff;
+    --brand-hover: #93a6ff;
+
+    --success: #6dd18f;
+    --warning: #e0a44a;
+    --danger: #f08279;
+    --info: #7fb0f0;
+
+    --success-surface: #16281c;
+    --warning-surface: #2b2013;
+    --danger-surface: #2c1917;
+    --info-surface: #16233a;
+
+    --shadow-pop: 0 6px 24px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.3);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--canvas);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  code, .mono { font-family: var(--mono); font-size: 0.85em; }
+
+  a { color: var(--brand); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+  a:hover { color: var(--brand-hover); }
+
+  :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
+
+  .shell {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 40px;
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 40px 24px 96px;
+  }
+
+  @media (min-width: 900px) {
+    .shell { grid-template-columns: 200px minmax(0, 1fr); gap: 56px; }
+  }
+
+  /* Index rail */
+  .rail { position: sticky; top: 40px; align-self: start; display: none; }
+  @media (min-width: 900px) { .rail { display: block; } }
+
+  .rail ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+  .rail a {
+    display: block;
+    padding: 4px 8px;
+    border-radius: 6px;
+    color: var(--text-muted);
+    font-size: 13px;
+    text-decoration: none;
+  }
+  .rail a:hover { background: var(--surface-muted); color: var(--text); }
+
+  .rail-title {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-subtle);
+    margin: 0 0 10px 8px;
+  }
+
+  /* Masthead */
+  .masthead { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
+
+  h1 {
+    margin: 0;
+    font-size: clamp(30px, 4vw, 42px);
+    font-weight: 700;
+    letter-spacing: -0.028em;
+    text-wrap: balance;
+  }
+
+  .standfirst { margin: 10px 0 0; max-width: 62ch; color: var(--text-muted); font-size: 16px; }
+
+  .toggle {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .toggle:hover { border-color: var(--border-strong); }
+
+  section { border-top: 1px solid var(--border); padding-top: 28px; margin-top: 44px; }
+
+  h2 {
+    margin: 0 0 4px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-subtle);
+  }
+
+  .lede { margin: 0 0 22px; max-width: 64ch; color: var(--text-muted); }
+  .lede strong { color: var(--text); font-weight: 600; }
+
+  h3 { margin: 28px 0 12px; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+  h3:first-of-type { margin-top: 0; }
+
+  /* Swatches */
+  .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 14px; }
+
+  .swatch-chip {
+    height: 62px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .swatch dt { margin-top: 8px; font-weight: 500; font-size: 13px; }
+  .swatch dd { margin: 2px 0 0; color: var(--text-subtle); font-family: var(--mono); font-size: 12px; }
+  .swatch dd span { color: var(--text-muted); }
+
+  /* Type scale */
+  .scale { display: flex; flex-direction: column; gap: 14px; }
+  .scale-row { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+  .scale-meta {
+    flex: none;
+    width: 108px;
+    color: var(--text-subtle);
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+
+  /* Specimen blocks */
+  .demo {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    padding: 20px;
+  }
+  .demo + .demo { margin-top: 14px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .stack { display: flex; flex-direction: column; gap: 12px; }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .btn-primary { background: var(--accent); color: var(--accent-text); }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-secondary { background: var(--surface); border-color: var(--border); color: var(--text); }
+  .btn-secondary:hover { border-color: var(--border-strong); }
+  .btn-ghost { background: transparent; color: var(--text-muted); }
+  .btn-ghost:hover { background: var(--surface-muted); color: var(--text); }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn[disabled] { opacity: 0.5; cursor: not-allowed; }
+
+  /* Badges */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 9px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface-muted);
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .badge-success { background: var(--success-surface); border-color: transparent; color: var(--success); }
+  .badge-warning { background: var(--warning-surface); border-color: transparent; color: var(--warning); }
+  .badge-danger { background: var(--danger-surface); border-color: transparent; color: var(--danger); }
+  .badge-info { background: var(--info-surface); border-color: transparent; color: var(--info); }
+
+  /* Alerts */
+  .alert { padding: 12px 14px; border-radius: var(--radius); font-size: 14px; }
+  .alert strong { display: block; margin-bottom: 2px; }
+  .alert-success { background: var(--success-surface); color: var(--success); }
+  .alert-warning { background: var(--warning-surface); color: var(--warning); }
+  .alert-danger { background: var(--danger-surface); color: var(--danger); }
+  .alert-info { background: var(--info-surface); color: var(--info); }
+
+  /* Fields */
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label { font-size: 13px; font-weight: 500; }
+  .field input, .field select, .field textarea {
+    padding: 8px 11px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+  }
+  .field input::placeholder { color: var(--text-subtle); }
+  .field .hint { color: var(--text-subtle); font-size: 12px; }
+  .field .error { color: var(--danger); font-size: 12px; }
+  .field-invalid input { border-color: var(--danger); }
+
+  .setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .setting-row:last-child { border-bottom: 0; }
+  .setting-row p { margin: 2px 0 0; color: var(--text-muted); font-size: 13px; }
+
+  .switch {
+    flex: none;
+    width: 42px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: var(--accent);
+    cursor: pointer;
+    position: relative;
+  }
+  .switch[aria-checked="false"] { background: var(--surface-sunken); border-color: var(--border); }
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 20px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #fff;
+    transition: left 0.15s ease;
+  }
+  .switch[aria-checked="false"]::after { left: 2px; }
+  @media (prefers-reduced-motion: reduce) { .switch::after { transition: none; } }
+
+  /* Stat tiles */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  .tile {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+  }
+  .tile-mark {
+    flex: none;
+    width: 38px;
+    height: 38px;
+    border-radius: 999px;
+    display: grid;
+    place-items: center;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .tile-label { display: block; color: var(--text-muted); font-size: 13px; }
+  .tile-value {
+    display: block;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Table */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th {
+    text-align: left;
+    padding: 9px 12px;
+    background: var(--surface-muted);
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  td { padding: 11px 12px; border-bottom: 1px solid var(--border); }
+  tbody tr:last-child td { border-bottom: 0; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+  .empty {
+    padding: 34px 20px;
+    text-align: center;
+    border: 1px dashed var(--border);
+    border-radius: var(--radius-lg);
+  }
+  .empty h4 { margin: 0 0 4px; font-size: 15px; font-weight: 600; }
+  .empty p { margin: 0 0 14px; color: var(--text-muted); font-size: 14px; }
+
+  /* Rules list */
+  .rules { display: grid; gap: 2px; }
+  .rule { padding: 14px 0; border-bottom: 1px solid var(--border); }
+  .rule:last-child { border-bottom: 0; }
+  .rule h4 { margin: 0 0 3px; font-size: 15px; font-weight: 600; }
+  .rule p { margin: 0; color: var(--text-muted); font-size: 14px; max-width: 70ch; }
+
+  .map td:first-child { font-family: var(--mono); font-size: 12.5px; color: var(--text-muted); }
+  .map td:last-child { font-weight: 500; }
+
+  .note {
+    margin-top: 14px;
+    padding: 12px 14px;
+    border-left: 3px solid var(--brand);
+    background: var(--surface-muted);
+    border-radius: 0 var(--radius) var(--radius) 0;
+    color: var(--text-muted);
+    font-size: 14px;
+  }
+
+  footer {
+    margin-top: 56px;
+    padding-top: 22px;
+    border-top: 1px solid var(--border);
+    color: var(--text-subtle);
+    font-size: 13px;
+  }
+</style>
+
+<div class="shell">
+  <nav class="rail" aria-label="Sections">
+    <p class="rail-title">Contents</p>
+    <ol>
+      <li><a href="#colour">Colour</a></li>
+      <li><a href="#type">Type</a></li>
+      <li><a href="#shape">Shape</a></li>
+      <li><a href="#controls">Controls</a></li>
+      <li><a href="#status">Status</a></li>
+      <li><a href="#data">Data</a></li>
+      <li><a href="#rules">Rules</a></li>
+      <li><a href="#migration">Migration</a></li>
+    </ol>
+  </nav>
+
+  <main>
+    <header class="masthead">
+      <div>
+        <h1>Soocify Design System</h1>
+        <p class="standfirst">
+          The tokens and primitives the product is built from, set in the system they describe.
+          An off-white ground with white surfaces on top, separated by a thin border rather than
+          a shadow — content sits on the page instead of floating above it.
+        </p>
+      </div>
+      <button class="toggle" id="theme" type="button" aria-pressed="false">
+        <span id="theme-label">Dark</span>
+      </button>
+    </header>
+
+    <section id="colour">
+      <h2>Colour</h2>
+      <p class="lede">
+        Defined once in <code>globals.css</code>, exposed to Tailwind through <code>@theme
+        inline</code>, redeclared for dark. <strong>Never write a hex value in a component</strong> —
+        a colour that exists in one file cannot be themed, and will be the one thing that stays
+        light when everything else goes dark.
+      </p>
+
+      <h3>Ground and surfaces</h3>
+      <dl class="swatches">
+        <div class="swatch">
+          <div class="swatch-chip" style="background: var(--canvas)"></div>
+          <dt>Canvas</dt>
+          <dd>bg-canvas <span>#faf9f5</span></dd>
+        </div>
+        <div class="swatch">
+          <div class="swatch-chip" style="background: var(--surface)"></div>
+          <dt>Surface</dt>
+          <dd>bg-surface <span>#ffffff</span></dd>
+        </div>
+        <div class="swatch">
+          <div class="swatch-chip" style="background: var(--surface-muted)"></div>
+          <dt>Surface muted</dt>
+          <dd>bg-surface-muted <span>#f4f2ec</span></dd>
+        </div>
+        <div class="swatch">
+          <div class="swatch-chip" style="background: var(--surface-sunken)"></div>
+          <dt>Surface sunken</dt>
+          <dd>bg-surface-sunken <span>#efece4</span></dd>
+        </div>
+      </dl>
+
+      <h3>Action and brand</h3>
+      <dl class="swatches">
+        <div class="swatch">
+          <div class="swatch-chip" style="background: var(--accent)"></div>
+          <dt>Accent</dt>
+          <dd>bg-accent <span>#a7dd8f</span></dd>
+        </div>
+        <div class="swatch">
+          <div class="swatch-chip" style="background: var(--accent); display: grid; place-items: center; color: var(--accent-text); font-weight: 600;">Aa</div>
+          <dt>Accent text</dt>
+          <dd>text-accent-text <span>#17371f</span></dd>
+        </div>
+        <div class="swatch">
+          <div class="swatch-chip" style="background: var(--brand)"></div>
+          <dt>Brand</dt>
+          <dd>text-brand <span>#2c4bff</span></dd>
+        </div>
+        <div class="swatch">
+          <div class="swatch-chip" style="background: var(--border-strong)"></div>
+          <dt>Border strong</dt>
+          <dd>border-border-strong <span>#d6d2c7</span></dd>
+        </div>
+      </dl>
+      <p class="note">
+        Text on the accent is dark green, not white. A saturated blue button shouts; a green that
+        reads as “go” with dark type on it does the same job quietly.
+      </p>
+    </section>
+
+    <section id="type">
+      <h2>Type</h2>
+      <p class="lede">
+        One family — Inter — with a mono face for tokens and identifiers. Hierarchy comes from
+        weight, size and letter-spacing rather than from a second display face, because the system
+        does not own one.
+      </p>
+      <div class="demo scale">
+        <div class="scale-row">
+          <span class="scale-meta">30–42 / 700</span>
+          <span style="font-size: 32px; font-weight: 700; letter-spacing: -0.028em;">Scheduled posts</span>
+        </div>
+        <div class="scale-row">
+          <span class="scale-meta">20 / 700</span>
+          <span style="font-size: 20px; font-weight: 700; letter-spacing: -0.02em;">Revenue by pricing plan</span>
+        </div>
+        <div class="scale-row">
+          <span class="scale-meta">16 / 600</span>
+          <span style="font-size: 16px; font-weight: 600;">When a post publishes</span>
+        </div>
+        <div class="scale-row">
+          <span class="scale-meta">15 / 400</span>
+          <span>Body. Posts an assistant writes are saved as drafts for you to review.</span>
+        </div>
+        <div class="scale-row">
+          <span class="scale-meta">13 / 400 muted</span>
+          <span style="color: var(--text-muted); font-size: 13px;">Secondary — labels, captions, table meta</span>
+        </div>
+        <div class="scale-row">
+          <span class="scale-meta">11 / 600 caps</span>
+          <span style="font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-subtle);">Section label</span>
+        </div>
+        <div class="scale-row">
+          <span class="scale-meta">mono 13</span>
+          <span class="mono">creator-free · sk_••••••• · /api/v1/mcp</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="shape">
+      <h2>Shape</h2>
+      <p class="lede">
+        Two radii and one shadow. <strong>Borders do the work shadows usually do</strong>; the
+        shadow is spent only on things that genuinely float.
+      </p>
+      <div class="row">
+        <div class="demo" style="flex: 1; min-width: 200px;">
+          <strong style="font-size: 14px;">Card</strong>
+          <p style="margin: 4px 0 0; color: var(--text-muted); font-size: 13px;">
+            14px radius, 1px border, no shadow.
+          </p>
+        </div>
+        <div class="demo" style="flex: 1; min-width: 200px; box-shadow: var(--shadow-pop); border-color: transparent;">
+          <strong style="font-size: 14px;">Menu</strong>
+          <p style="margin: 4px 0 0; color: var(--text-muted); font-size: 13px;">
+            Floats over content, so it earns the shadow.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section id="controls">
+      <h2>Controls</h2>
+      <p class="lede">
+        One primary action per view; everything else is quieter. An icon-only control always
+        carries a label for screen readers — an unnamed icon is a mystery to anyone not looking
+        at it.
+      </p>
+
+      <div class="demo">
+        <div class="row">
+          <button class="btn btn-primary" type="button">Publish now</button>
+          <button class="btn btn-secondary" type="button">Save draft</button>
+          <button class="btn btn-ghost" type="button">Cancel</button>
+          <button class="btn btn-danger" type="button">Delete post</button>
+          <button class="btn btn-secondary" type="button" disabled>Publish now</button>
+        </div>
+        <p style="margin: 10px 0 0; color: var(--text-subtle); font-size: 12px;">
+          Choose at least one platform to publish to.
+        </p>
+      </div>
+
+      <div class="demo">
+        <div class="stack" style="max-width: 460px;">
+          <div class="field">
+            <label for="ds-name">Category name</label>
+            <input id="ds-name" type="text" value="Quotes">
+          </div>
+          <div class="field">
+            <label for="ds-plan">Default plan</label>
+            <select id="ds-plan">
+              <option>creator-free</option>
+              <option>company-starter</option>
+              <option>agency-starter</option>
+            </select>
+          </div>
+          <div class="field field-invalid">
+            <label for="ds-slug">Subdomain</label>
+            <input id="ds-slug" type="text" value="bibash">
+            <span class="error">This subdomain is already taken.</span>
+          </div>
+        </div>
+
+        <div style="margin-top: 18px;">
+          <div class="setting-row">
+            <div>
+              <strong style="font-size: 14px;">Require approval</strong>
+              <p>Posts wait for sign-off before they go out.</p>
+            </div>
+            <button class="switch" type="button" role="switch" aria-checked="true" aria-label="Require approval"></button>
+          </div>
+          <div class="setting-row">
+            <div>
+              <strong style="font-size: 14px;">Recycle published posts</strong>
+              <p>An evergreen post returns to the back of its category queue.</p>
+            </div>
+            <button class="switch" type="button" role="switch" aria-checked="false" aria-label="Recycle published posts"></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="status">
+      <h2>Status</h2>
+      <p class="lede">
+        Four meanings, each with a foreground and a surface, so a status can be a word or a whole
+        panel. <strong>Colour is never the only signal</strong> — a status is a word in a badge,
+        not a bare coloured dot.
+      </p>
+
+      <div class="demo">
+        <div class="row">
+          <span class="badge">draft</span>
+          <span class="badge badge-success">published</span>
+          <span class="badge badge-warning">awaiting check</span>
+          <span class="badge badge-danger">failed</span>
+          <span class="badge badge-info">scheduled</span>
+        </div>
+      </div>
+
+      <div class="demo stack">
+        <div class="alert alert-success">Bibash is approved — publishing is unlocked.</div>
+        <div class="alert alert-warning">Your account is still being reviewed. Drafts are safe.</div>
+        <div class="alert alert-danger">
+          <strong>Could not read your ad accounts</strong>
+          Reconnect Facebook and grant the ads permission.
+        </div>
+        <div class="alert alert-info">Scheduled posts are held and go out once approval lands.</div>
+      </div>
+    </section>
+
+    <section id="data">
+      <h2>Data</h2>
+      <p class="lede">
+        Figures lead, detail follows. Wide content scrolls inside its own container so the page
+        itself never scrolls sideways, and digits line up with tabular figures.
+      </p>
+
+      <div class="tiles" style="margin-bottom: 14px;">
+        <div class="tile">
+          <span class="tile-mark" style="background: var(--success-surface); color: var(--success);">✓</span>
+          <span>
+            <span class="tile-label">Published</span>
+            <span class="tile-value">1,284</span>
+          </span>
+        </div>
+        <div class="tile">
+          <span class="tile-mark" style="background: var(--info-surface); color: var(--info);">◷</span>
+          <span>
+            <span class="tile-label">Scheduled</span>
+            <span class="tile-value">96</span>
+          </span>
+        </div>
+        <div class="tile">
+          <span class="tile-mark" style="background: var(--warning-surface); color: var(--warning);">!</span>
+          <span>
+            <span class="tile-label">Awaiting approval</span>
+            <span class="tile-value">3</span>
+          </span>
+        </div>
+        <div class="tile">
+          <span class="tile-mark" style="background: var(--danger-surface); color: var(--danger);">×</span>
+          <span>
+            <span class="tile-label">Failed</span>
+            <span class="tile-value">0</span>
+          </span>
+        </div>
+      </div>
+
+      <div class="demo" style="padding: 0; overflow: hidden;">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Invoice</th>
+                <th scope="col">Organization</th>
+                <th scope="col">Plan</th>
+                <th scope="col">Status</th>
+                <th scope="col" class="num">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="mono">INV-2026-0043</td>
+                <td>Sunim Company</td>
+                <td>Agency Starter</td>
+                <td><span class="badge badge-warning">awaiting check</span></td>
+                <td class="num">NPR 2,306</td>
+              </tr>
+              <tr>
+                <td class="mono">INV-2026-0041</td>
+                <td>Bibash</td>
+                <td>Creator Free</td>
+                <td><span class="badge">draft</span></td>
+                <td class="num">NPR 0</td>
+              </tr>
+              <tr>
+                <td class="mono">INV-2026-0038</td>
+                <td>The Nimto</td>
+                <td>Company Starter</td>
+                <td><span class="badge badge-danger">cancelled</span></td>
+                <td class="num">NPR 10,507</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <h3>Nothing to show</h3>
+      <div class="empty">
+        <h4>No revenue yet</h4>
+        <p>Figures appear once an invoice is marked paid.</p>
+        <button class="btn btn-secondary" type="button">Raise an invoice</button>
+      </div>
+      <p class="note">
+        A table with no rows is not a table. Four pages shipped a header sitting over an empty
+        body, which reads as broken rather than as “nothing here yet”.
+      </p>
+    </section>
+
+    <section id="rules">
+      <h2>Rules</h2>
+      <p class="lede">
+        Written from defects this system has actually shipped, not from theory.
+      </p>
+      <div class="rules">
+        <div class="rule">
+          <h4>Tabs are addressed by name, never by index</h4>
+          <p>
+            An index points at the wrong panel the moment one tab is hidden — which happens as
+            soon as a page varies by permission or account type. Settings hid its Organization
+            tab for creators and every panel below shifted up one.
+          </p>
+        </div>
+        <div class="rule">
+          <h4>Say why something is disabled</h4>
+          <p>
+            A greyed-out button with no reason beside it reads as broken. Put the reason in a
+            tooltip and in text, in the words of the thing to fix.
+          </p>
+        </div>
+        <div class="rule">
+          <h4>Confirm in the app’s own dialog</h4>
+          <p>
+            Never <code>window.confirm</code>. It blocks the page while it is open, stalls
+            realtime updates and in-flight requests, and is stamped with the hostname.
+          </p>
+        </div>
+        <div class="rule">
+          <h4>Hiding a menu item is not access control</h4>
+          <p>
+            The page is still one typed URL away. Guard the route against the same source the
+            menu is built from, so the two can never disagree.
+          </p>
+        </div>
+        <div class="rule">
+          <h4>Add a primitive on the third occurrence</h4>
+          <p>
+            Two copies is a coincidence; three is a pattern. It goes in
+            <code>src/components/ui</code> with a comment saying what it is for — not what it
+            does, which the code already says.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section id="migration">
+      <h2>Migration</h2>
+      <p class="lede">
+        Both systems are in the app while the conversion runs, and the MUI palette mirrors these
+        tokens value-for-value so the two cannot drift. <strong>MUI icons stay</strong> — they are
+        plain SVG components with no theme coupling.
+      </p>
+      <div class="demo" style="padding: 0; overflow: hidden;">
+        <div class="table-wrap">
+          <table class="map">
+            <thead>
+              <tr>
+                <th scope="col">MUI</th>
+                <th scope="col">Replace with</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>Box · Stack · Grid · Container</td><td>div + Tailwind utilities</td></tr>
+              <tr><td>Typography</td><td>A real element with a token class</td></tr>
+              <tr><td>Paper · Card · CardContent</td><td>Card + CardBody</td></tr>
+              <tr><td>Chip</td><td>Badge, with a tone</td></tr>
+              <tr><td>Dialog</td><td>Modal</td></tr>
+              <tr><td>TextField</td><td>Input or Textarea</td></tr>
+              <tr><td>Select + MenuItem</td><td>Select + native option</td></tr>
+              <tr><td>FormControlLabel + Switch</td><td>SettingRow + Switch</td></tr>
+              <tr><td>CircularProgress</td><td>Spinner, or Loading for a panel</td></tr>
+              <tr><td>TablePagination</td><td>Pagination</td></tr>
+              <tr><td>Skeleton</td><td>animate-pulse on a sunken surface</td></tr>
+              <tr><td>alpha(color, n)</td><td>A token</td></tr>
+              <tr><td>useTheme()</td><td>Nothing — tokens flip on their own</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <p class="note">
+        Three packages have no Tailwind equivalent and block removing <code>@mui/material</code>
+        outright: <code>@mui/x-date-pickers</code>, <code>@mui/x-data-grid</code> and
+        <code>notistack</code>.
+      </p>
+    </section>
+
+    <footer>
+      Reasoning lives in <code>DESIGN_SYSTEM.md</code>; the live version renders at
+      <code>/design-system</code>. Tokens are defined in <code>src/app/globals.css</code> and
+      primitives in <code>src/components/ui</code>.
+    </footer>
+  </main>
+</div>
+
+<script>
+  // The toggle stamps data-theme, which beats the operating system in both
+  // directions. Without a stamp the page follows prefers-color-scheme.
+  (function () {
+    var root = document.documentElement;
+    var button = document.getElementById('theme');
+    var label = document.getElementById('theme-label');
+
+    function systemPrefersDark() {
+      return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    }
+
+    function apply(dark) {
+      root.setAttribute('data-theme', dark ? 'dark' : 'light');
+      button.setAttribute('aria-pressed', String(dark));
+      label.textContent = dark ? 'Light' : 'Dark';
+    }
+
+    // Start from whatever the viewer is already seeing, so the first click
+    // changes the theme rather than confirming it.
+    var dark = systemPrefersDark();
+    button.setAttribute('aria-pressed', String(dark));
+    label.textContent = dark ? 'Light' : 'Dark';
+
+    button.addEventListener('click', function () {
+      dark = !dark;
+      apply(dark);
+    });
+  })();
+</script>

@@ -1,0 +1,21 @@
+.env
+node_modules/
+dist/
+uploads/
+# yarn.lock is NOT ignored. The Dockerfile copies it, and `yarn install
+# --frozen-lockfile` is what makes the image reproducible — without it the build
+# fails outright, and an install that resolved versions afresh would mean the
+# container running something nobody tested.
+.env.*
+# Templates are the documentation for everything above, and `.env.*` would
+# otherwise swallow them — a deploy guide nobody can read is worse than none.
+!.env.*.example
+.env.prod
+.env.*.*
+
+# Personal notes, not for the repo
+aakriti-changes.md
+aakriti-changes-images/
+abc.txt
+# The template is documentation, not a secret.
+!.env.example

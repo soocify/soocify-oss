@@ -1,0 +1,28 @@
+//- A post went live, on some or all of its platforms.
+//- Locals: label, live [{platform, accountName, url}], failed [{platform, accountName, error}],
+//-         postUrl (optional, the post in Soocify)
+extends layout.pug
+
+block content
+  p
+    | Your post #[span.quote "#{label}"] is live.
+  if live && live.length
+    table.detail-table(role="presentation" cellpadding="0" cellspacing="0")
+      each item in live
+        tr
+          td.label #{item.platform} · #{item.accountName}
+          td
+            if item.url
+              a(href=item.url) View on #{item.platform}
+            else
+              span.muted Published (no public link from the platform)
+  if failed && failed.length
+    .callout
+      strong Not published to:
+      each item in failed
+        br
+        | #{item.platform} · #{item.accountName}
+        if item.error
+          |  — #{item.error}
+  if postUrl
+    a.button(href=postUrl) Open in Soocify

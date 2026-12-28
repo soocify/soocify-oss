@@ -1,0 +1,195 @@
+# Required checks for every pull request and every push to main.
+#
+# Runs with read-only permissions and no secrets, so it is safe on pull requests
+# from forks: contributor code can build and test, but cannot reach anything.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (lint, typecheck, unit + API e2e tests, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: soocify
+          POSTGRES_PASSWORD: soocify
+          POSTGRES_DB: soocify
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U soocify"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+    env:
+      NODE_ENV: test
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_USERNAME: soocify
+      DB_PASSWORD: soocify
+      DB_NAME: soocify
+      REDIS_HOST: localhost
+      REDIS_PORT: 6379
+      # Throwaway values for the test run only.
+      JWT_SECRET: ci-jwt-secret-not-for-production
+      JWT_REFRESH_SECRET: ci-refresh-secret-not-for-production
+      ENCRYPTION_KEY: 0000000000000000000000000000000000000000000000000000000000000000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+          cache-dependency-path: backend/yarn.lock
+      - run: yarn install --frozen-lockfile
+      - name: Lint
+        run: yarn lint
+      - name: Typecheck
+        run: npx tsc --noEmit -p tsconfig.json
+      - name: Unit tests
+        run: npx jest src --ci
+      - name: Migrations apply to an empty database
+        run: npm run migration:run
+      - name: Default data seeds
+        run: npm run seed:defaults
+      - name: API end-to-end tests (signup, posts, roles, API keys, MCP)
+        run: npm run test:e2e -- --ci --forceExit
+      - name: Build
+        run: yarn build
+
+  frontend:
+    name: Frontend (lint, typecheck, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      NEXT_PUBLIC_API_URL: http://localhost:3001/api/v1
+      NEXT_PUBLIC_SOCKET_URL: http://localhost:3001
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+          cache-dependency-path: frontend/yarn.lock
+      - run: yarn install --frozen-lockfile
+      - name: Lint
+        run: yarn lint
+      - name: Typecheck
+        run: npx tsc --noEmit -p tsconfig.json
+      - name: Build
+        run: yarn build
+
+  browser-e2e:
+    name: Browser end-to-end (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: soocify
+          POSTGRES_PASSWORD: soocify
+          POSTGRES_DB: soocify
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U soocify"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+    env:
+      NODE_ENV: test
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_USERNAME: soocify
+      DB_PASSWORD: soocify
+      DB_NAME: soocify
+      REDIS_HOST: localhost
+      REDIS_PORT: 6379
+      PORT: 3001
+      FRONTEND_URL: http://localhost:3000
+      CORS_ORIGINS: http://localhost:3000
+      JWT_SECRET: ci-jwt-secret-not-for-production
+      JWT_REFRESH_SECRET: ci-refresh-secret-not-for-production
+      ENCRYPTION_KEY: 0000000000000000000000000000000000000000000000000000000000000000
+      NEXT_PUBLIC_API_URL: http://localhost:3001/api/v1
+      NEXT_PUBLIC_SOCKET_URL: http://localhost:3001
+      NEXT_TELEMETRY_DISABLED: 1
+      E2E_BASE_URL: http://localhost:3000
+      E2E_API_URL: http://localhost:3001/api/v1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+          cache-dependency-path: |
+            backend/yarn.lock
+            frontend/yarn.lock
+      - name: Start the API
+        working-directory: backend
+        run: |
+          yarn install --frozen-lockfile
+          npm run migration:run
+          npm run seed:defaults
+          yarn build
+          nohup node dist/src/main.js > ../api.log 2>&1 &
+      - name: Start the web app
+        working-directory: frontend
+        run: |
+          yarn install --frozen-lockfile
+          yarn build
+          nohup yarn start -p 3000 > ../web.log 2>&1 &
+      - name: Wait for both
+        run: |
+          npx --yes wait-on -t 120000 http://localhost:3001/api/v1/mcp http://localhost:3000/login
+      - name: Install the browser
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      - name: Run browser tests
+        working-directory: frontend
+        run: yarn test:e2e
+      - name: Keep the report and server logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+            api.log
+            web.log
+          retention-days: 7
+
+  docker:
+    name: Docker images build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Backend image
+        run: docker build -t soocify-backend:ci backend
+      - name: Frontend image
+        run: docker build -t soocify-frontend:ci --build-arg NEXT_PUBLIC_API_URL=http://localhost:3001/api/v1 frontend

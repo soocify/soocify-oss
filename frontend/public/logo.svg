@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 230 64" role="img" aria-label="Soocify">
+  <!-- The mark in brand orange on a transparent ground, for placing on light
+       surfaces. For dark or coloured grounds use logo-white.svg. -->
+  <path fill="#F0682A" d="M56 8v24a24 24 0 1 1-24-24h24Z"/>
+  <path fill="#fff" d="M37 8 22 34h9l-6 22 17-28h-9l8-20h-4Z"/>
+
+  <text x="74" y="44"
+        font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif"
+        font-size="34" font-weight="700" fill="#F0682A" letter-spacing="-0.5">Soocify</text>
+</svg>

@@ -1,0 +1,28 @@
+//- Invitation to join an organization. No password: the invitee sets their own,
+//- and creates their account, when they accept.
+//- Locals: invitedByName, organizationName, roleName, acceptUrl, hasAccount (bool)
+extends layout.pug
+
+block content
+  p Hello,
+  p
+    if invitedByName
+      | #[strong #{invitedByName}] has invited you to join
+    else
+      | You have been invited to join
+    |  #[strong #{organizationName}] on Soocify as #{roleName}.
+  p
+    a.button(href=acceptUrl) View invitation
+  if hasAccount
+    p.muted
+      | You already have a Soocify account, so nothing changes about how you sign in —
+      |  accepting simply adds #{organizationName} to the organizations you can switch
+      |  between.
+  else
+    p.muted
+      | You do not have an account yet. Accepting takes a moment: you choose your own
+      |  name and password, and we set up a personal workspace for you alongside
+      |  #{organizationName}.
+  p.muted
+    | If you were not expecting this, you can ignore this email or decline the
+    |  invitation — nothing is shared with #{organizationName} either way.

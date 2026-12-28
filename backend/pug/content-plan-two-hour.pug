@@ -1,0 +1,41 @@
+//- Planned content due within hours and still not scheduled.
+//- Locals: hoursRemaining, client, plannedTime, title, description, platforms,
+//-         actionUrl, actionText
+extends layout.pug
+
+block content
+  .alert-box
+    strong Due in #{hoursRemaining} hour#{hoursRemaining === 1 ? '' : 's'}.
+    |  This planned content has not been scheduled yet.
+
+  table.detail-table(role="presentation" cellspacing="0" cellpadding="0" border="0")
+    if client
+      tr
+        td.label Client
+        td
+          | #{client.name}
+          if client.companyName
+            |  (#{client.companyName})
+    tr
+      td.label Planned for
+      td: strong= plannedTime
+    if title
+      tr
+        td.label Title
+        td= title
+    if description
+      tr
+        td.label Description
+        td= description
+    if platforms && platforms.length > 0
+      tr
+        td.label Platforms
+        td
+          each platform in platforms
+            span.platform-tag= platform
+
+  a.button(href=actionUrl)= actionText || 'Create the post'
+
+  p.muted
+    | We remind you every two hours until it is scheduled or the planned time
+    | passes. Already scheduled it? You can ignore this email.

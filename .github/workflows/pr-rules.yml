@@ -1,0 +1,111 @@
+# Rules every pull request must meet before it can be merged. Each job is a
+# required status check in the main-branch ruleset (.github/rulesets/main.json).
+name: PR rules
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: pr-rules-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  title:
+    name: PR title follows Conventional Commits
+    runs-on: ubuntu-latest
+    steps:
+      # e.g. "feat(inbox): add Bluesky replies", "fix: queue slot timezone"
+      - uses: amannn/action-semantic-pull-request@v5
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          types: |
+            feat
+            fix
+            docs
+            refactor
+            perf
+            test
+            build
+            ci
+            chore
+            revert
+          requireScope: false
+          subjectPattern: ^(?![A-Z]).+$
+          subjectPatternError: The subject must start with a lowercase letter.
+
+  description:
+    name: PR description is complete
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check template sections and checklist
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          fail=0
+          for section in "## What" "## Why" "## How it was tested"; do
+            if ! printf '%s' "$BODY" | grep -qF "$section"; then
+              echo "::error::Missing section \"$section\" from the PR template."; fail=1
+            fi
+          done
+          # Every section needs real text, not just the template's comment.
+          stripped=$(printf '%s' "$BODY" | sed -e 's/<!--.*-->//g' | tr -d '[:space:]')
+          if [ "${#stripped}" -lt 80 ]; then
+            echo "::error::Describe what changed and why (the description is nearly empty)."; fail=1
+          fi
+          if printf '%s' "$BODY" | grep -qE '^- \[ \]'; then
+            echo "::error::Tick every item in the checklist, or remove ones that do not apply and say why."; fail=1
+          fi
+          exit $fail
+
+  size:
+    name: PR is a reviewable size
+    runs-on: ubuntu-latest
+    steps:
+      - name: Limit changed lines
+        env:
+          ADDITIONS: ${{ github.event.pull_request.additions }}
+          DELETIONS: ${{ github.event.pull_request.deletions }}
+          FILES: ${{ github.event.pull_request.changed_files }}
+        run: |
+          total=$((ADDITIONS + DELETIONS))
+          echo "Changed: $total lines in $FILES files"
+          if [ "$total" -gt 1500 ] || [ "$FILES" -gt 60 ]; then
+            echo "::error::Too large to review well ($total lines, $FILES files). Split it into smaller PRs (limit: 1500 lines, 60 files)."
+            exit 1
+          fi
+
+  secrets:
+    name: No secrets committed
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Scan the PR's commits
+        uses: trufflesecurity/trufflehog@main
+        with:
+          base: ${{ github.event.pull_request.base.sha }}
+          head: ${{ github.event.pull_request.head.sha }}
+          extra_args: --results=verified,unknown
+      - name: No .env files
+        run: |
+          if git diff --name-only "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}" \
+               | grep -E '(^|/)\.env($|\.)' | grep -vE '\.env\.example$'; then
+            echo "::error::Do not commit .env files. Add new variables to .env.example instead."
+            exit 1
+          fi
+
+  dependencies:
+    name: New dependencies are safe
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high

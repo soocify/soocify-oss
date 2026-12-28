@@ -1,0 +1,38 @@
+//- Planned content for tomorrow that has not been scheduled yet.
+//- Locals: client, plannedTime, title, description, platforms, actionUrl, actionText
+extends layout.pug
+
+block content
+  p
+    | You have content planned for tomorrow that has not been scheduled yet.
+
+  table.detail-table(role="presentation" cellspacing="0" cellpadding="0" border="0")
+    if client
+      tr
+        td.label Client
+        td
+          | #{client.name}
+          if client.companyName
+            |  (#{client.companyName})
+    tr
+      td.label Planned for
+      td: strong= plannedTime
+    if title
+      tr
+        td.label Title
+        td= title
+    if description
+      tr
+        td.label Description
+        td= description
+    if platforms && platforms.length > 0
+      tr
+        td.label Platforms
+        td
+          each platform in platforms
+            span.platform-tag= platform
+
+  a.button(href=actionUrl)= actionText || 'Open calendar'
+
+  p.muted
+    | Already scheduled it? You can ignore this email.

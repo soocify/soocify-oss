@@ -1,0 +1,16 @@
+node_modules
+.next
+.git
+.github
+.env
+.env.*
+!.env.example
+abc.txt
+*.pem
+*.key
+*.log
+coverage
+.vscode
+.idea
+.DS_Store
+README.md

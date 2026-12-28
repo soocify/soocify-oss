@@ -1,0 +1,524 @@
+@import "tailwindcss";
+@source "../**/*";
+
+/*
+ * Design tokens.
+ *
+ * Every colour, radius and shadow the interface uses is named here once. Components
+ * reference the names, never the hex — so the whole product can be re-tuned from this
+ * file, and nobody has to guess which of four nearly identical greys was intended.
+ *
+ * The palette is warm rather than the usual cold grey: an off-white ground with white
+ * surfaces on top, separated by a thin border instead of a shadow. That is what makes an
+ * interface read as calm — content sits on the page rather than floating above it.
+ */
+
+:root {
+  /* Ground and surfaces */
+  --canvas: #faf9f5;        /* the page itself, faintly warm */
+  --surface: #ffffff;       /* cards, dialogs, anything raised */
+  --surface-muted: #f4f2ec; /* side panels, table headers, hovered rows */
+  --surface-sunken: #efece4;/* wells and inset areas */
+
+  /* Lines. Borders do the work shadows usually do. */
+  --border: #e5e2da;
+  --border-strong: #d6d2c7;
+
+  /* Text */
+  --text: #1c1c1a;
+  --text-muted: #6e6b66;
+  --text-subtle: #96928a;
+  --text-inverse: #ffffff;
+
+  /* Actions. One brand colour, Soocify orange, everywhere. */
+  --accent: #f0682a;
+  --accent-hover: #dd5a1f;
+  --accent-text: #ffffff;
+
+  /* Links, focus and solid brand fills. A deeper shade of the same orange: #f0682a
+     as text on this ground is 3:1 and fails contrast; this is 4.7:1. */
+  --brand: #c2470f;
+  --brand-hover: #a63c0c;
+
+  /* Status */
+  --success: #2f8f4e;
+  --warning: #b3701a;
+  --danger: #c4372f;
+  --info: #2c6fbf;
+
+  --success-surface: #e9f6ec;
+  --warning-surface: #fdf3e3;
+  --danger-surface: #fbebea;
+  --info-surface: #eaf1fb;
+
+  --radius: 10px;
+  --radius-lg: 14px;
+  --radius-full: 9999px;
+
+  /* Used sparingly: only for things that genuinely float, like menus. */
+  --shadow-pop: 0 6px 24px rgba(28, 28, 26, 0.1), 0 1px 2px rgba(28, 28, 26, 0.06);
+}
+
+/*
+ * Dark is opted into by a class on <html>, never by the operating system.
+ *
+ * The app has its own toggle, and a `prefers-color-scheme` rule used to override it —
+ * so someone whose laptop was in dark mode could not choose light.
+ */
+.dark {
+  --canvas: #16171a;
+  --surface: #1e2024;
+  --surface-muted: #24262b;
+  --surface-sunken: #131417;
+
+  --border: #2f323a;
+  --border-strong: #3d414b;
+
+  --text: #f2f1ee;
+  --text-muted: #a8a6a1;
+  --text-subtle: #7b7973;
+  --text-inverse: #16171a;
+
+  --accent: #f0682a;
+  --accent-hover: #ff7a3d;
+  --accent-text: #ffffff;
+
+  --brand: #ff8a52;
+  --brand-hover: #ffa070;
+
+  /* Lifted for a dark ground. The light values (#2f8f4e, #c4372f…) were left to
+     carry over, and a mid-tone red on near-black fails contrast — a failed
+     invoice read as a dark smudge rather than as an alarm. */
+  --success: #6dd18f;
+  --warning: #e0a44a;
+  --danger: #f08279;
+  --info: #7fb0f0;
+
+  --success-surface: #16281c;
+  --warning-surface: #2b2013;
+  --danger-surface: #2c1917;
+  --info-surface: #16233a;
+
+  --shadow-pop: 0 6px 24px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+/*
+ * Expose the tokens to Tailwind, so `bg-surface` and `text-muted` work as utilities and
+ * the palette cannot drift from what components use.
+ */
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-surface-sunken: var(--surface-sunken);
+
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+
+  --color-text: var(--text);
+  --color-muted: var(--text-muted);
+  /* `text-text-muted` / `text-text-subtle` are what 730+ call sites actually write.
+     Without these they resolved to nothing and every caption rendered as body text. */
+  --color-text-muted: var(--text-muted);
+  --color-text-subtle: var(--text-subtle);
+  --color-subtle: var(--text-subtle);
+  --color-inverse: var(--text-inverse);
+
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-text: var(--accent-text);
+
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-info: var(--info);
+
+  --color-success-surface: var(--success-surface);
+  --color-warning-surface: var(--warning-surface);
+  --color-danger-surface: var(--danger-surface);
+  --color-info-surface: var(--info-surface);
+
+  --radius-card: var(--radius);
+  --radius-panel: var(--radius-lg);
+
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 80px;
+}
+
+body {
+  background: var(--canvas);
+  color: var(--text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Tailwind v4 resets buttons to the default arrow; anything clickable gets the hand.
+   In the base layer so a utility like `cursor-not-allowed` still wins. */
+@layer base {
+  button:not(:disabled),
+  a[href],
+  [role='button']:not([aria-disabled='true']),
+  [role='tab']:not([aria-disabled='true']),
+  [role='menuitem']:not([aria-disabled='true']),
+  [role='option']:not([aria-disabled='true']),
+  [role='radio']:not([aria-disabled='true']),
+  [role='switch']:not([aria-disabled='true']),
+  [role='checkbox']:not([aria-disabled='true']),
+  [role='link'],
+  label:has(input:not(:disabled)),
+  input[type='file']:not(:disabled),
+  input[type='range']:not(:disabled),
+  summary,
+  label[for],
+  select:not(:disabled),
+  input[type='checkbox']:not(:disabled),
+  input[type='radio']:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/* One focus treatment everywhere, rather than each control inventing its own. */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/*
+ * The rich-text editor used for legal documents.
+ *
+ * Quill ships its own class names, so its appearance has to be set from CSS
+ * rather than from a component. These rules were previously an `sx` object
+ * repeated verbatim for the terms tab and the privacy tab — two copies that had
+ * to be edited together and, being written in hex, did not follow the theme.
+ */
+.legal-editor {
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  overflow: hidden;
+}
+
+.legal-editor .ql-container {
+  min-height: 400px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 1rem;
+  font-family: inherit;
+  border-color: var(--border);
+}
+
+.legal-editor .ql-editor {
+  color: var(--text);
+  line-height: 1.8;
+  padding: 1.25rem;
+}
+
+.legal-editor .ql-editor h1 { font-size: 2rem; font-weight: 600; margin: 1.5rem 0 1rem; }
+.legal-editor .ql-editor h2 { font-size: 1.625rem; font-weight: 600; margin: 1.25rem 0 0.75rem; }
+.legal-editor .ql-editor h3 { font-size: 1.25rem; font-weight: 600; margin: 1rem 0 0.5rem; }
+.legal-editor .ql-editor p { margin-bottom: 0.75rem; }
+.legal-editor .ql-editor ul,
+.legal-editor .ql-editor ol { padding-left: 1.5rem; margin-bottom: 0.75rem; }
+.legal-editor .ql-editor li { margin-bottom: 0.375rem; }
+
+.legal-editor .ql-editor blockquote {
+  border-left: 4px solid var(--brand);
+  padding-left: 1rem;
+  margin-left: 0;
+  font-style: italic;
+  color: var(--text-muted);
+}
+
+.legal-editor .ql-editor a {
+  color: var(--brand);
+  text-decoration: underline;
+}
+
+.legal-editor .ql-toolbar {
+  background: var(--surface-muted);
+  border-color: var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+/* Quill draws its toolbar icons as strokes and fills, so they need the text
+   colour applied directly or they stay black in dark mode. */
+.legal-editor .ql-stroke { stroke: var(--text); }
+.legal-editor .ql-fill { fill: var(--text); }
+.legal-editor .ql-picker-label,
+.legal-editor .ql-picker-item { color: var(--text); }
+.legal-editor .ql-picker-options {
+  background: var(--surface);
+  border-color: var(--border);
+}
+
+/* The indeterminate bar shown while a request is in flight. */
+@keyframes loader {
+  0%   { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+
+/* The markup preview under the legal-document editor. Written by administrators
+   and rendered back to them, so it needs readable defaults rather than the
+   unstyled browser ones. */
+.legal-preview h1,
+.legal-preview h2,
+.legal-preview h3 { margin: 1rem 0 0.5rem; font-weight: 600; }
+.legal-preview p { margin-bottom: 0.75rem; line-height: 1.7; }
+.legal-preview ul,
+.legal-preview ol { padding-left: 1.5rem; margin-bottom: 0.75rem; list-style: revert; }
+
+/* Autofilled fields are handled in the MUI theme (MuiCssBaseline in
+ * contexts/ThemeContext.tsx), not here. MUI injects its styles into <head>
+ * after this stylesheet, so an equally specific rule in this file loses on
+ * order and silently does nothing. */
+
+/*
+ * The hero hides the pointer so its decorative cursor can stand in for it.
+ * Controls keep the native one — a clickable target that does not look
+ * clickable is worse than a missing flourish. Touch devices are untouched.
+ */
+@media (pointer: fine) {
+  .hero-cursor { cursor: none; }
+  .hero-cursor a,
+  .hero-cursor button,
+  .hero-cursor input,
+  .hero-cursor textarea,
+  .hero-cursor select,
+  .hero-cursor [role='button'] { cursor: pointer; }
+}
+
+/*
+ * The public terms and privacy pages, whose body is HTML written in the
+ * platform-admin editor. It arrives as a single blob, so the elements inside it
+ * can only be reached by tag — there is nowhere to hang a utility class.
+ */
+.legal-content { font-size: 16px; line-height: 1.8; color: var(--text); }
+.legal-content h1,
+.legal-content h2,
+.legal-content h3 { font-weight: 600; line-height: 1.4; color: var(--text); }
+.legal-content h1 { font-size: 32px; margin: 24px 0 16px; }
+.legal-content h2 { font-size: 26px; margin: 20px 0 12px; }
+.legal-content h3 { font-size: 20px; margin: 16px 0 8px; }
+.legal-content p { margin-bottom: 12px; line-height: 1.8; }
+.legal-content ul,
+.legal-content ol { padding-left: 24px; margin-bottom: 12px; list-style: revert; }
+.legal-content li { margin-bottom: 6px; line-height: 1.8; }
+.legal-content blockquote {
+  border-left: 4px solid var(--brand);
+  padding-left: 16px;
+  margin: 0 0 12px;
+  font-style: italic;
+  color: var(--text-muted);
+}
+.legal-content a { color: var(--brand); text-decoration: underline; }
+.legal-content a:hover { text-decoration: none; }
+.legal-content strong { font-weight: 600; }
+
+/*
+ * The public blog body: HTML from the admin editor or the AI writer, sanitized by
+ * the server. Set for long reading: a measure of about 70 characters, generous
+ * line height, clear space before each section, and full-strength text (muted
+ * grey body copy is hard to read for long on a dark page).
+ */
+.blog-content {
+  font-size: 1.125rem;
+  line-height: 1.8;
+  color: var(--text);
+  max-width: 70ch;
+  overflow-wrap: break-word;
+}
+.blog-content > * + * { margin-top: 1.25em; }
+
+/* The opening paragraph sets up the post, so it reads a little larger. */
+.blog-content > p:first-child { font-size: 1.25rem; line-height: 1.7; color: var(--text); }
+
+.blog-content p { color: color-mix(in srgb, var(--text) 88%, transparent); }
+
+.blog-content h2 {
+  margin-top: 2.4em;
+  padding-top: 1.4em;
+  border-top: 1px solid var(--border);
+  font-size: 1.6rem;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  color: var(--text);
+  scroll-margin-top: 6rem;
+}
+.blog-content > h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.blog-content h3 {
+  margin-top: 1.9em;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--text);
+  scroll-margin-top: 6rem;
+}
+.blog-content h4 { margin-top: 1.5em; font-weight: 700; color: var(--text); }
+.blog-content h2 + *, .blog-content h3 + *, .blog-content h4 + * { margin-top: 0.6em; }
+
+/* Lists: brand-coloured markers and room between items, so each point stands alone. */
+.blog-content ul, .blog-content ol { padding-left: 1.4em; }
+.blog-content ul { list-style: none; }
+.blog-content ul > li { position: relative; }
+.blog-content ul > li::before {
+  content: '';
+  position: absolute;
+  left: -1.1em;
+  top: 0.72em;
+  width: 0.45em;
+  height: 0.45em;
+  border-radius: 9999px;
+  background: var(--brand);
+}
+.blog-content ol { list-style: decimal; }
+.blog-content ol > li::marker { color: var(--brand); font-weight: 700; }
+.blog-content li { color: color-mix(in srgb, var(--text) 88%, transparent); }
+.blog-content li + li { margin-top: 0.6em; }
+.blog-content li > ul, .blog-content li > ol { margin-top: 0.6em; }
+
+/* A quote, or the AI writer's "Key takeaways", as a callout rather than italics. */
+.blog-content blockquote {
+  margin-top: 1.75em;
+  margin-bottom: 1.75em;
+  padding: 1.1em 1.35em;
+  border-left: 4px solid var(--brand);
+  border-radius: 0 14px 14px 0;
+  background: color-mix(in srgb, var(--brand) 9%, var(--surface));
+  color: var(--text);
+}
+.blog-content blockquote > * + * { margin-top: 0.7em; }
+.blog-content blockquote p, .blog-content blockquote li { color: var(--text); }
+
+.blog-content a {
+  color: var(--brand);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.blog-content a:hover { text-decoration-thickness: 2px; }
+.blog-content strong, .blog-content b { font-weight: 700; color: var(--text); }
+.blog-content em { font-style: italic; }
+.blog-content img { max-width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--border); }
+.blog-content figure { margin: 2em 0; }
+.blog-content figcaption { margin-top: 0.6em; font-size: 0.9rem; text-align: center; color: var(--text-muted); }
+.blog-content code { font-family: ui-monospace, monospace; font-size: 0.88em; background: var(--surface-muted); padding: 0.12em 0.4em; border-radius: 6px; }
+.blog-content pre { overflow-x: auto; background: var(--surface-muted); padding: 1rem 1.2rem; border-radius: 12px; font-size: 0.92rem; }
+.blog-content pre code { background: none; padding: 0; }
+.blog-content hr { margin: 2.5em 0; border: 0; border-top: 1px solid var(--border); }
+
+@media (max-width: 640px) {
+  .blog-content { font-size: 1.0625rem; }
+  .blog-content > p:first-child { font-size: 1.15rem; }
+  .blog-content h2 { font-size: 1.4rem; }
+}
+
+/*
+ * The hero's ambient field: platform marks and engagement signals drifting up.
+ * Each mark's duration and delay are data, so they stay inline; only the motion
+ * itself lives here.
+ */
+@keyframes soocify-drift {
+  0%   { transform: translate3d(0, 30px, 0) rotate(-8deg); opacity: 0; }
+  10%  { opacity: 1; }
+  88%  { opacity: 1; }
+  100% { transform: translate3d(22px, -220px, 0) rotate(8deg); opacity: 0; }
+}
+
+@keyframes soocify-pulse {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.12); }
+}
+
+/* The whole field is decoration, so it goes away entirely for reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  .floating-field { display: none; }
+}
+
+/* The sign-in and registration cards, which arrive rather than just appear. */
+@keyframes soocify-fade-up {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes soocify-slide-in {
+  from { opacity: 0; transform: translateX(-20px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+/* The registration form's primary button, which breathes until it is pressed. */
+@keyframes soocify-pulse-scale {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.05); }
+}
+
+/**
+ * Autofilled fields.
+ *
+ * Chrome paints `:-webkit-autofill` itself and ignores `background-color`, so an
+ * autofilled login box came out pale blue on the dark card. Clipping the
+ * background to the text removes it without naming a colour — these fields sit on
+ * surfaces that differ from the surface token (the login card is its own
+ * translucent panel), so any colour picked would be wrong somewhere.
+ * `-webkit-text-fill-color` is needed for the same reason `background-color` was:
+ * `color` is ignored too.
+ */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active,
+textarea:-webkit-autofill,
+select:-webkit-autofill {
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  -webkit-text-fill-color: var(--text);
+  caret-color: var(--text);
+  /* Safari animates its own background in a moment later; pushing the
+     transition out keeps ours. */
+  transition: background-color 100000s ease-in-out 0s;
+}
+
+/* App icons (components/icons): MUI's default sizes, at zero specificity so any
+   Tailwind text-* or size-* class on an icon overrides them. */
+:where(.app-icon) {
+  display: inline-block;
+  flex-shrink: 0;
+  user-select: none;
+  fill: currentColor;
+}
+:where(.app-icon-medium) { font-size: 1.5rem; }
+:where(.app-icon-small) { font-size: 1.25rem; }
+:where(.app-icon-large) { font-size: 2.1875rem; }
+:where(.app-icon-inherit) { font-size: inherit; }
+
+/* Skeleton placeholders: a soft light sweeping across, while content loads. */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  border-radius: 0.375rem;
+  background: var(--color-surface-muted);
+}
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-text) 7%, transparent), transparent);
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes skeleton-shimmer {
+  100% { transform: translateX(100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after { animation: none; }
+}

@@ -1,0 +1,23 @@
+//- Sent when an existing account is added to another organization.
+//- Locals: firstName, invitedByName, organizationName, roleName, loginUrl
+extends layout.pug
+
+block content
+  p Hi #{firstName},
+  p
+    if invitedByName
+      | #[strong #{invitedByName}] has added you to
+    else
+      | You have been added to
+    |  #[strong #{organizationName}] on Soocify
+    if roleName
+      |  as #[strong #{roleName}]
+    | .
+
+  p
+    | Nothing changes about how you sign in — use the same email and password you
+    | already have. Once you are in, switch between your organizations from the
+    | menu at the top of the dashboard.
+
+  if loginUrl
+    a.button(href=loginUrl) Open #{organizationName}

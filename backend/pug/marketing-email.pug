@@ -1,0 +1,12 @@
+//- Product update / announcement broadcast.
+//- Locals: greetingName (optional), bodyHtml (pre-sanitised HTML), actionUrl,
+//-         actionText, unsubscribeNote
+extends layout.pug
+
+block content
+  if greetingName
+    p Hi #{greetingName},
+  //- Composed by a platform admin, so it is inserted as HTML rather than escaped.
+  != bodyHtml
+  if actionUrl
+    a.button(href=actionUrl)= actionText || 'Learn more'

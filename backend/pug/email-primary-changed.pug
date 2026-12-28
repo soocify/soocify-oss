@@ -1,0 +1,16 @@
+//- Sent to the address that just stopped being the sign-in address.
+//- Locals: firstName, previousEmail, newEmail, supportEmail
+extends layout.pug
+
+block content
+  if firstName
+    p Hi #{firstName},
+  p
+    | The sign-in address on your Soocify account was changed from
+    | #[strong #{previousEmail}] to #[strong #{newEmail}].
+  p You will sign in with the new address from now on.
+
+  .callout
+    p(style="margin:0;")
+      | #[strong Did not do this?] Reply to this email or contact
+      | #[a(href="mailto:" + supportEmail)= supportEmail] straight away.

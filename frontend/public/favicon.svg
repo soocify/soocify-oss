@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Soocify">
+  <!-- Flat orange, no gradient: the mark has to hold at 16px in a browser tab,
+       where a gradient across 16 pixels is just a slightly muddy colour. -->
+  <rect width="64" height="64" rx="14" fill="#F0682A"/>
+
+  <!-- A leaf with one square corner, cut through by a bolt. The bolt is the
+       background showing through rather than white paint, so the mark works on
+       any ground. -->
+  <path fill="#fff"
+        d="M48 14v18a16 16 0 1 1-16-16h16Z"/>
+  <path fill="#F0682A"
+        d="M35 12 24 33h6l-4 19 13-22h-7l6-18h-3Z"/>
+</svg>

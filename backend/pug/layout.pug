@@ -1,0 +1,217 @@
+//- Shared layout for every email.
+//-
+//- One white card on a warm grey canvas, the brand mark above it and a quiet footer
+//- below. Every colour comes from one primary colour: the organization's brand colour
+//- when it has one, Soocify orange otherwise. Tints, link shades and the text colour
+//- on buttons are worked out from it, so any brand colour reads cleanly.
+//-
+//- No images except an organization's own logo: an image that fails to load is the
+//- thing that makes an email look broken. The wordmark and social links are text.
+//-
+//- Templates fill the `content` block and may use the classes below (.button,
+//- .callout, .info-section, .alert-box, .detail-table, .platform-tag, .muted, …).
+//- A template can pass its own `accent` (red for a failure) to change the tone.
+//-
+//- Locals: title, heading, accent, preheader, appName, logoUrl, footerNote,
+//-         supportEmail, supportPhone
+-
+  // Placeholder addresses until the real accounts exist. Change them here only.
+  var socials = [
+    { name: 'Instagram', url: 'https://instagram.com/soocify' },
+    { name: 'Facebook', url: 'https://facebook.com/soocify' },
+    { name: 'X', url: 'https://x.com/soocify' },
+    { name: 'LinkedIn', url: 'https://linkedin.com/company/soocify' },
+    { name: 'YouTube', url: 'https://youtube.com/@soocify' },
+  ];
+
+  // The primary colour, checked: it comes from an organization's settings and goes
+  // into CSS, so anything that is not a plain hex colour falls back to the default.
+  function rgbOf(hex) {
+    var h = String(hex || '').trim().replace(/^#/, '');
+    if (/^[0-9a-fA-F]{3}$/.test(h)) h = h.replace(/(.)/g, '$1$1');
+    if (!/^[0-9a-fA-F]{6}$/.test(h)) return null;
+    var n = parseInt(h, 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function hexOf(rgb) {
+    return '#' + rgb.map(function (c) { return ('0' + Math.round(c).toString(16)).slice(-2); }).join('');
+  }
+  // Towards white (amount > 0) or black (amount < 0).
+  function mix(rgb, amount) {
+    return rgb.map(function (c) { return amount > 0 ? c + (255 - c) * amount : c * (1 + amount); });
+  }
+  function luminance(rgb) {
+    var l = rgb.map(function (c) { c = c / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
+    return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2];
+  }
+
+  var base = rgbOf(accent) || rgbOf('#F0682A');
+  var primary = hexOf(base);
+  // White on most colours; dark text on a light one (a yellow or a pastel).
+  var onPrimary = luminance(base) > 0.45 ? '#1C1C1A' : '#FFFFFF';
+  // A light primary is unreadable as link text on white, so links use a deeper shade.
+  var link = hexOf(luminance(base) > 0.2 ? mix(base, -0.35) : base);
+  var tint = hexOf(mix(base, 0.9));
+  var tintBorder = hexOf(mix(base, 0.75));
+
+  var brand = appName || 'Soocify';
+  var support = supportEmail || 'support@soocify.com';
+  var year = new Date().getFullYear();
+doctype html
+html(lang="en")
+  head
+    meta(charset="UTF-8")
+    meta(name="viewport", content="width=device-width, initial-scale=1.0")
+    meta(name="color-scheme", content="light")
+    meta(name="supported-color-schemes", content="light")
+    title= title
+    style.
+      body { margin: 0; padding: 0; background-color: #F5F5F3; -webkit-text-size-adjust: 100%; }
+      table { border-collapse: collapse; }
+      img { border: 0; outline: none; text-decoration: none; }
+      .content h1 { font-size: 22px; line-height: 1.3; font-weight: 700; color: #1C1C1A; margin: 0 0 20px 0; }
+      .content h3 { font-size: 16px; font-weight: 700; color: #1C1C1A; margin: 20px 0 8px 0; }
+      .content p { font-size: 15px; line-height: 1.6; color: #44433F; margin: 0 0 14px 0; }
+      .content ul { font-size: 15px; line-height: 1.6; color: #44433F; padding-left: 20px; margin: 0 0 14px 0; }
+      .content li { margin: 0 0 6px 0; }
+      .content strong { color: #1C1C1A; }
+      .content a { color: #{link}; }
+      .content code { font-family: Menlo, Consolas, monospace; font-size: 14px; background: #F3F2EE; border-radius: 4px; padding: 2px 6px; color: #1C1C1A; }
+
+      .button, .cta-button {
+        display: inline-block;
+        background-color: #{primary};
+        color: #{onPrimary} !important;
+        font-size: 15px;
+        font-weight: 600;
+        line-height: 1;
+        text-decoration: none;
+        padding: 14px 24px;
+        border-radius: 8px;
+        margin: 6px 0 22px 0;
+      }
+
+      .callout {
+        background-color: #{tint};
+        border-left: 3px solid #{primary};
+        border-radius: 6px;
+        padding: 14px 16px;
+        margin: 0 0 18px 0;
+        font-size: 14px;
+        line-height: 1.6;
+        color: #44433F;
+      }
+      .callout p { font-size: 14px; margin: 0; }
+
+      .info-section, .content-preview {
+        background-color: #FAFAF8;
+        border: 1px solid #EEECE7;
+        border-radius: 8px;
+        padding: 14px 16px;
+        margin: 0 0 18px 0;
+        font-size: 14px;
+        color: #44433F;
+      }
+      .info-section p { font-size: 14px; margin: 0 0 6px 0; }
+      .info-section p:last-child { margin-bottom: 0; }
+      .info-section strong { display: inline-block; min-width: 120px; }
+
+      .alert-box, .urgent-box, .urgent-notice, .action-required, .countdown {
+        background-color: #FEF2F2;
+        border-left: 3px solid #DC2626;
+        border-radius: 6px;
+        padding: 14px 16px;
+        margin: 0 0 18px 0;
+        font-size: 14px;
+        line-height: 1.6;
+        color: #7F1D1D;
+      }
+      .alert-box p, .urgent-box p, .action-required p { font-size: 14px; color: #7F1D1D; margin: 6px 0 0 0; }
+      .alert-box strong, .urgent-box strong, .action-required strong { color: #7F1D1D; }
+
+      .detail-table { width: 100%; margin: 0 0 18px 0; }
+      .detail-table td { padding: 10px 0; vertical-align: top; font-size: 14px; color: #1C1C1A; border-bottom: 1px solid #EEECE7; }
+      .detail-table td.label { color: #77746D; white-space: nowrap; width: 42%; padding-right: 12px; }
+
+      .platform-list { margin: 8px 0 0 0; padding: 0; }
+      .platform-tag {
+        display: inline-block;
+        background-color: #{tint};
+        border: 1px solid #{tintBorder};
+        color: #{link};
+        border-radius: 999px;
+        padding: 3px 10px;
+        margin: 0 6px 6px 0;
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .code-box {
+        display: inline-block;
+        background-color: #{tint};
+        border: 1px solid #{tintBorder};
+        border-radius: 10px;
+        padding: 14px 24px;
+        margin: 4px 0 20px 0;
+        font-family: Menlo, Consolas, monospace;
+        font-size: 30px;
+        font-weight: 700;
+        letter-spacing: 8px;
+        color: #1C1C1A;
+      }
+      .quote { color: #44433F; font-style: italic; }
+      .content .muted, .muted { color: #77746D; font-size: 13px; }
+      .divider { border: none; border-top: 1px solid #EEECE7; margin: 22px 0; }
+      .preheader { display: none !important; visibility: hidden; opacity: 0; height: 0; width: 0; overflow: hidden; mso-hide: all; }
+
+      @media only screen and (max-width: 620px) {
+        .container { width: 100% !important; }
+        .card-body { padding: 26px 20px !important; }
+        .button, .cta-button { display: block !important; text-align: center !important; }
+        .detail-table td.label { width: auto !important; }
+      }
+  body(style="margin:0;padding:0;background-color:#F5F5F3;")
+    //- Inbox preview text. Hidden in the body, shown in the message list.
+    if preheader
+      span.preheader= preheader
+
+    table(role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F5F5F3;")
+      tr
+        td(align="center" style="padding:32px 16px;")
+          table.container(role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="width:560px;max-width:560px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;")
+
+            //- Brand: the organization's logo where it has one, a text mark otherwise.
+            tr
+              td(style="padding:0 4px 20px 4px;")
+                if logoUrl
+                  img(src=logoUrl alt=brand height="36" style="height:36px;max-height:36px;width:auto;display:block;")
+                else
+                  table(role="presentation" cellpadding="0" cellspacing="0" border="0")
+                    tr
+                      td(width="32" height="32" align="center" valign="middle" style="width:32px;height:32px;background-color:" + primary + ";border-radius:8px;color:" + onPrimary + ";font-size:17px;font-weight:700;line-height:32px;")= brand.charAt(0).toUpperCase()
+                      td(style="padding-left:10px;font-size:17px;font-weight:700;color:#1C1C1A;letter-spacing:-0.2px;")= brand
+
+            //- Message
+            tr
+              td(style="background-color:#FFFFFF;border:1px solid #E7E5E0;border-top:4px solid " + primary + ";border-radius:12px;")
+                .content.card-body(style="padding:32px 36px;text-align:left;")
+                  if heading
+                    h1= heading
+                  block content
+
+            //- Footer
+            tr
+              td(align="center" style="padding:24px 12px 0 12px;font-size:13px;line-height:1.6;color:#77746D;")
+                p(style="margin:0 0 12px 0;font-size:13px;color:#77746D;")
+                  | Questions? Reply to this email or write to&nbsp;
+                  a(href="mailto:" + support style="color:" + link + ";text-decoration:none;font-weight:600;")= support
+                  if supportPhone
+                    | &nbsp;·&nbsp;#{supportPhone}
+                p(style="margin:0 0 12px 0;font-size:13px;")
+                  each social, index in socials
+                    if index > 0
+                      span(style="color:#C9C6BF;") &nbsp;·&nbsp;
+                    a(href=social.url style="color:#77746D;text-decoration:none;font-weight:600;")= social.name
+                if footerNote
+                  p(style="margin:0 0 8px 0;font-size:12px;color:#77746D;")= footerNote
+                p(style="margin:0;font-size:12px;color:#A3A098;")
+                  | &copy; #{year} #{brand}. This is an automated message.

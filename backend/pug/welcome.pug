@@ -1,0 +1,21 @@
+//- Sent once an account has actually been created.
+//- Locals: firstName, organizationName, dashboardUrl, trialDays
+extends layout.pug
+
+block content
+  p Hi #{firstName},
+  p
+    | #[strong #{organizationName}] is ready. Your account is set up and you can
+    | start scheduling straight away.
+  if trialDays
+    .callout
+      strong Your #{trialDays}-day trial has started.
+      |  No card needed until it ends.
+  .info-section
+    p
+      strong First steps
+    p 1. Connect a social account
+    p 2. Create your first post, or plan one on the calendar
+    p 3. Invite your team
+  if dashboardUrl
+    a.button(href=dashboardUrl) Open your dashboard

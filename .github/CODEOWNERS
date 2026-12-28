@@ -1,0 +1,9 @@
+# Every change needs a review from a maintainer. Replace the handle below with
+# your GitHub username or a team (e.g. @your-org/maintainers).
+*                                   @soocify
+
+# Sensitive areas: changes here always need a maintainer, even after you add more owners above.
+/.github/                           @soocify
+/backend/src/database/migrations/   @soocify
+/backend/src/modules/auth/          @soocify
+/backend/src/modules/permissions/   @soocify

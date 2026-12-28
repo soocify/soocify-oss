@@ -1,0 +1,70 @@
+# Configuration
+
+All server settings live in `backend/.env`; start from
+[`backend/.env.example`](../backend/.env.example). Only the **Required** block is
+needed to boot. Every other block is optional, and a network or feature without keys
+stays hidden.
+
+## Required
+
+| Variable | Meaning |
+|---|---|
+| `PORT` | API port (default 3001) |
+| `API_URL` | Public URL of the API, e.g. `https://api.example.com` |
+| `FRONTEND_URL` | Public URL of the web app, used in emails and redirects |
+| `CORS_ORIGINS` | Comma-separated origins allowed to call the API |
+| `DB_HOST` `DB_PORT` `DB_USERNAME` `DB_PASSWORD` `DB_NAME` | Postgres |
+| `REDIS_HOST` `REDIS_PORT` `REDIS_PASSWORD` | Redis |
+| `JWT_SECRET` `JWT_REFRESH_SECRET` | Signing keys for sessions |
+| `ENCRYPTION_KEY` | 64 hex characters; encrypts stored channel tokens. Never change it once set |
+
+## Optional groups
+
+| Group | Variables | Enables |
+|---|---|---|
+| Email | `MAIL_*` | Invitations, password reset, verification |
+| Media storage | `R2_*` (any S3-compatible service), `STORAGE_LIMIT_GB` | Uploads and the media library; optional per-workspace cap (unset = unlimited) |
+| AI | `OPENAI_API_KEY`, `GEMINI_API_KEY`, `GEMINI_*_MODEL` | AI Studio, captions, images, video, AI inbox replies |
+| Meta | `FACEBOOK_*`, `INSTAGRAM_*`, `THREADS_*`, `WHATSAPP_*`, `META_WEBHOOK_VERIFY_TOKEN` | Facebook, Instagram, Threads, WhatsApp |
+| Google | `GOOGLE_*`, `YOUTUBE_API_KEY` | YouTube, Google Business, Google sign-in |
+| X | `TWITTER_*`, `X_*` | X (Twitter) publishing and webhooks |
+| LinkedIn | `LINKEDIN_*` | Profiles and company pages |
+| Others | `TIKTOK_*`, `PINTEREST_*`, `MASTODON_*`, `BLUESKY_SERVICE_URL`, `DISCORD_*` | Those networks |
+| Ads | `GOOGLE_ADS_*`, `TIKTOK_ADS_*`, `LINKEDIN_ADS_*`, `PINTEREST_ADS_*`, `SNAPCHAT_ADS_*` | Ads beyond Meta (Meta ads use the Facebook app) |
+| Extras | `SHORT_LINK_BASE_URL`, `UNSPLASH_ACCESS_KEY`, `GIPHY_API_KEY`, `JAMENDO_CLIENT_ID`, `SCRAPER_*`, `FFMPEG_PATH` | Short links, stock media, music, competitor scraping, video tools |
+
+## Web app (`frontend/.env.local`)
+
+| Variable | Meaning |
+|---|---|
+| `NEXT_PUBLIC_API_URL` | API base URL including `/api/v1` |
+| `NEXT_PUBLIC_SOCKET_URL` | API origin, for live updates |
+| `NEXT_PUBLIC_SITE_URL` | Public URL of the web app |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Optional "Sign in with Google" |
+| `NEXT_PUBLIC_PRIVACY_URL` `NEXT_PUBLIC_TERMS_URL` | Your policy pages, linked at signup |
+| `NEXT_PUBLIC_GA_MEASUREMENT_ID` | Optional Google Analytics |
+| `NEXT_PUBLIC_DISCORD_URL` | Optional community link in the sidebar |
+
+These values are compiled into the bundle, so rebuild after changing them.
+
+## Connecting social networks
+
+Each network needs a developer app that you create in its console:
+
+1. Create the app, and add the product or permissions Soocify needs (publishing,
+   comments, messages, insights).
+2. Register the callback URL. It must match the matching `*_REDIRECT_URI` exactly,
+   for example `https://api.example.com/api/v1/social-accounts/facebook/callback`.
+3. Put the app ID and secret in `backend/.env` and restart the API.
+4. **Meta webhooks** (instant inbox for Facebook, Instagram and WhatsApp): set the callback to
+   `<API_URL>/api/v1/webhooks/meta`, and the verify token to `META_WEBHOOK_VERIFY_TOKEN`.
+   Subscribe the Page fields `feed` and `messages`, and the Instagram fields `comments`
+   and `messages`. For WhatsApp, subscribe the
+   `messages` field on the **whatsapp_business_account** object; without it, no
+   messages arrive.
+
+Networks without webhooks are polled every 10 minutes. Webhook networks also get an
+hourly catch-up pass, and a 6-hour catch-up when the API starts.
+
+Most networks start your app in development mode, where only accounts you add as testers
+can connect. Submit the app for review before inviting other people.
