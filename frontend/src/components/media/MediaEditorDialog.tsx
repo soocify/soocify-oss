@@ -635,24 +635,11 @@ export default function MediaEditorDialog({
       .catch(() => undefined);
   }, [open]);
 
+  // White-label branding has been removed; video editor brand kit remains optional/null.
   useEffect(() => {
     if (!open || kit) return;
-    let cancelled = false;
-    api
-      .getBranding()
-      .then((response) => {
-        const loaded: BrandKit | null = response.data?.data ?? response.data ?? null;
-        if (cancelled || !loaded) return;
-        setKit(loaded);
-        // The stored corner is the default for a render, not a lock: someone
-        // may want it off on one clip without changing the client's kit.
-        setLogoPosition((loaded.videoLogoPosition as LogoPosition) || 'none');
-        setOutro(Boolean(loaded.videoOutroEnabled));
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
+    setLogoPosition('none');
+    setOutro(false);
   }, [open, kit]);
 
   useEffect(() => {

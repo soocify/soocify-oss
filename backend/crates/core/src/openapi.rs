@@ -12,7 +12,6 @@ use crate::{
             SetupStatusResponse, SwitchOrgDto,
         },
         bootstrap,
-        branding::BrandingView,
         clients::{ClientView, CreateClientDto, UpdateClientDto},
         competitors::{CompetitorAccountView, CompetitorSnapshotView},
         content_categories::{
@@ -34,7 +33,7 @@ use crate::{
         },
         social_accounts::{ConnectSocialAccountDto, SocialAccountView},
         social_sets::{CreateSocialSetDto, SocialSetView, UpdateSocialSetDto},
-        system::{self, HealthResponse, KnownHostResponse},
+        system::{self, HealthResponse},
         users::UserListItem,
     },
 };
@@ -59,9 +58,7 @@ use crate::{
     components(schemas(
         ErrorEnvelope,
         HealthResponse,
-        KnownHostResponse,
         AccountTypeView,
-        BrandingView,
         SetupStatusResponse,
         RegisterDto,
         LoginDto,

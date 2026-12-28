@@ -17,7 +17,6 @@ import {
   Extension as IntegrationsIcon,
   HelpOutline as HelpOutlineIcon,
   People as PeopleIcon,
-  Palette as PaletteOutlinedIcon,
   Leaderboard as CompetitorsIcon,
   History as HistoryIcon,
 } from '@/components/icons';
@@ -75,7 +74,6 @@ export function settingsNavGroups(options: {
         ...(options.showTeamActivity
           ? [{ key: 'team-activity', label: 'Team activity', icon: <TimelineIcon fontSize="small" />, path: '/team-activity' }]
           : []),
-        { key: 'branding', label: 'Branding', icon: <PaletteOutlinedIcon fontSize="small" />, path: '/branding' },
       ],
     },
     {
@@ -107,7 +105,6 @@ export const SETTINGS_PATHS = [
   '/settings',
   '/users',
   '/team-activity',
-  '/branding',
   '/competitors',
   '/roles',
   '/social-accounts',

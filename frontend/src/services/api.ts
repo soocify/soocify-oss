@@ -477,47 +477,6 @@ class ApiService implements Pick<AxiosInstance, 'get' | 'post' | 'put' | 'delete
   }
 
   // ---------------------------------------------------------------------------
-  // White-label branding
-  // ---------------------------------------------------------------------------
-
-  async getBranding() {
-    return this.api.get('/branding');
-  }
-
-  async updateBranding(data: {
-    productName?: string;
-    logoUrl?: string;
-    primaryColor?: string;
-    accentColor?: string;
-    emailFromName?: string;
-    emailFromAddress?: string;
-    emailFooter?: string;
-    customDomain?: string;
-    hidePlatformBranding?: boolean;
-    // The video brand kit, applied at render time rather than baked into a file.
-    videoLogoUrl?: string;
-    videoLogoPosition?: string;
-    videoLogoOpacity?: number;
-    videoFont?: string;
-    videoTextColor?: string;
-    videoCaptionBackground?: string;
-    videoCta?: string;
-    videoOutroEnabled?: boolean;
-    videoOutroSeconds?: number;
-  }) {
-    return this.api.patch('/branding', data);
-  }
-
-  async getBrandingDns() {
-    return this.api.get('/branding/dns');
-  }
-
-  /** Branding for a hostname, before anyone has signed in. */
-  async getPublicBranding(host: string) {
-    return this.api.get('/branding/public', { params: { host } });
-  }
-
-  // ---------------------------------------------------------------------------
   // Developer: API keys and outbound webhooks
   // ---------------------------------------------------------------------------
 

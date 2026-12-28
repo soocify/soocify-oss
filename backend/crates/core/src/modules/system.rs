@@ -1,17 +1,9 @@
-use axum::{
-    extract::{Query, State},
-    routing::get,
-    Router,
-};
+use axum::{extract::State, routing::get, Router};
 use chrono::Utc;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use utoipa::ToSchema;
 
-use crate::{
-    error::{AppError, AppResult},
-    response::ApiResponse,
-    state::AppState,
-};
+use crate::{response::ApiResponse, state::AppState};
 
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
@@ -23,22 +15,8 @@ pub struct HealthResponse {
     pub runtime: &'static str,
 }
 
-#[derive(Debug, Deserialize)]
-pub struct KnownHostQuery {
-    pub domain: Option<String>,
-}
-
-#[derive(Debug, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct KnownHostResponse {
-    pub host: String,
-    pub known: bool,
-}
-
 pub fn router() -> Router<AppState> {
-    Router::new()
-        .route("/system/health", get(health))
-        .route("/system/known-host", get(known_host))
+    Router::new().route("/system/health", get(health))
 }
 
 #[utoipa::path(
@@ -60,47 +38,4 @@ pub async fn health(State(state): State<AppState>) -> ApiResponse<HealthResponse
         checked_at: Utc::now().to_rfc3339(),
         runtime: "rust",
     })
-}
-
-pub async fn known_host(
-    State(state): State<AppState>,
-    Query(query): Query<KnownHostQuery>,
-) -> AppResult<ApiResponse<KnownHostResponse>> {
-    let host = query.domain.unwrap_or_default().trim().to_ascii_lowercase();
-    if host.is_empty() || !is_valid_hostname(&host) {
-        return Err(AppError::not_found("Unknown host"));
-    }
-
-    let found: Option<(i32,)> = sqlx::query_as(
-        r#"
-        SELECT 1
-          FROM organization_branding b
-          JOIN organizations o ON o.id = b.organization_id
-         WHERE LOWER(b.custom_domain) = $1
-           AND b.custom_domain_verified = true
-           AND o.is_active = true
-         LIMIT 1
-        "#,
-    )
-    .bind(&host)
-    .fetch_optional(&state.db)
-    .await?;
-
-    if found.is_some() {
-        Ok(ApiResponse::ok(KnownHostResponse { host, known: true }))
-    } else {
-        Err(AppError::not_found("Unknown host"))
-    }
-}
-
-fn is_valid_hostname(host: &str) -> bool {
-    if host.len() > 253 || !host.contains('.') {
-        return false;
-    }
-    let parts: Vec<&str> = host.split('.').collect();
-    if parts.last().map(|tld| tld.len() < 2).unwrap_or(true) {
-        return false;
-    }
-    host.chars()
-        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '.' || c == '-')
 }

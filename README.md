@@ -26,7 +26,7 @@ run ads, and let your AI assistant do the busywork over MCP.
 | **AI Studio** | Captions, images and video from your brand voice, using your own OpenAI or Gemini key |
 | **Media studio** | Library with collections, video editor, image editor, captions, screen recorder |
 | **Ads** | Create, launch and monitor campaigns on Meta, Google, TikTok, LinkedIn, Pinterest and Snapchat, within spend limits |
-| **Teams & agencies** | Workspaces, invitations, custom roles and permissions, approval workflows, client workspaces and branding |
+| **Teams & agencies** | Workspaces, invitations, custom roles and permissions, approval workflows, and client workspaces |
 | **Developer platform** | REST API with scoped keys, outgoing webhooks, and an **MCP server** with 53 tools |
 | **Live everywhere** | Every change shows up instantly in every open tab and for every teammate (Postgres triggers → WebSockets) |
 

@@ -88,7 +88,6 @@ pub fn build_router_with_extensions(
     let mut api_routes = Router::new()
         .merge(modules::system::router())
         .merge(modules::account_types::router())
-        .merge(modules::branding::router())
         .merge(modules::auth::router())
         .merge(auth::cookies::csrf_router())
         .merge(modules::bootstrap::router())

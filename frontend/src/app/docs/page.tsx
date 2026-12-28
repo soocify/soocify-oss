@@ -36,9 +36,7 @@ const sections: DocSection[] = [
     items: [
       { name: 'Team members', href: '/users', what: 'Invite people; they set their own password.' },
       { name: 'Roles and permissions', href: '/roles', what: 'Who can publish without review.' },
-      { name: 'Clients', href: '/clients', what: 'Separate spaces on agency plans.' },
-      { name: 'Branding', href: '/branding', what: 'Your name and colours on client-facing screens.' },
-      { name: 'Billing', href: '/billing', what: 'Plan, invoices and upgrades.' },
+      { name: 'Clients', href: '/clients', what: 'Separate client spaces for agency workspaces.' },
     ],
   },
   {

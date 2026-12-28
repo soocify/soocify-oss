@@ -5,7 +5,6 @@ pub mod ai_chat;
 pub mod analytics;
 pub mod auth;
 pub mod bootstrap;
-pub mod branding;
 pub mod clients;
 pub mod competitors;
 pub mod content_categories;
