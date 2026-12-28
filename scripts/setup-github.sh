@@ -23,6 +23,14 @@ else
   gh api -X POST "repos/$REPO/rulesets" --input .github/rulesets/main.json >/dev/null
 fi
 
+echo "Tag ruleset for release tags (v*)"
+existing_tag=$(gh api "repos/$REPO/rulesets" --jq '.[] | select(.name=="Protect release tags") | .id' || true)
+if [ -n "$existing_tag" ]; then
+  gh api -X PUT "repos/$REPO/rulesets/$existing_tag" --input .github/rulesets/tags.json >/dev/null
+else
+  gh api -X POST "repos/$REPO/rulesets" --input .github/rulesets/tags.json >/dev/null
+fi
+
 echo "Fork PRs from first-time contributors need a maintainer's approval before workflows run"
 gh api -X PUT "repos/$REPO/actions/permissions/fork-pr-contributor-approval" \
   -f approval_policy=first_time_contributors >/dev/null \

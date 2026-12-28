@@ -1,9 +1,16 @@
-# Every change needs a review from a maintainer. Replace the handle below with
-# your GitHub username or a team (e.g. @your-org/maintainers).
-*                                   @soocify
+# Every change needs a review from a maintainer. Replace `@soocify` below with
+# your GitHub username or maintainer team (e.g. `@your-org/maintainers`).
+*                                               @soocify
 
-# Sensitive areas: changes here always need a maintainer, even after you add more owners above.
-/.github/                           @soocify
-/backend/src/database/migrations/   @soocify
-/backend/src/modules/auth/          @soocify
-/backend/src/modules/permissions/   @soocify
+# Sensitive areas: changes here always require a maintainer review even after
+# additional module owners are added above.
+/.github/                                       @soocify
+/LICENSE                                        @soocify
+/docker-compose.yml                             @soocify
+/backend/migrations/                            @soocify
+/backend/crates/core/src/auth/                  @soocify
+/backend/crates/core/src/crypto.rs              @soocify
+/backend/crates/core/src/modules/auth/          @soocify
+/backend/crates/core/src/modules/permissions/   @soocify
+/backend/crates/core/src/lib.rs                 @soocify
+/frontend/src/ee-slots.ts                       @soocify

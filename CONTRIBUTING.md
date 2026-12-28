@@ -1,6 +1,6 @@
 # Contributing to Soocify
 
-Thanks for helping. This page explains how to get a change merged.
+Thanks for helping. This page explains how to get a change merged cleanly.
 
 ## How it works
 
@@ -23,9 +23,11 @@ Every item is enforced by a required check or by branch rules:
 
 | Rule | Checked by |
 |---|---|
-| Backend typechecks, unit tests pass, migrations apply to an empty database, build succeeds | `CI / Backend` |
-| Frontend typechecks and builds | `CI / Frontend` |
+| Rust backend passes `fmt`, `clippy -D warnings`, unit/integration tests, and fresh DB `migrate` + `seed` | `CI / Backend Rust` |
+| Frontend lints, typechecks, and builds | `CI / Frontend` |
+| Browser end-to-end tests pass | `CI / Browser end-to-end` |
 | Docker images build | `CI / Docker` |
+| No private `ee/` paths, secrets, or local machine paths | `Leak Check` |
 | Title follows [Conventional Commits](https://www.conventionalcommits.org): `type(scope): summary`, lowercase subject | `PR rules / title` |
 | Template filled in: What, Why, How it was tested, checklist ticked | `PR rules / description` |
 | At most 1500 changed lines and 60 files | `PR rules / size` |
@@ -41,39 +43,43 @@ Allowed title types: `feat`, `fix`, `docs`, `refactor`, `perf`, `test`, `build`,
 
 ## Code rules
 
-- **Backend** (NestJS, TypeORM):
-  - Scope every query to the organization. Data must never leak between workspaces.
-  - Check permissions on new endpoints with the existing guards and `@RequirePermissions`.
-  - Schema changes need a **new** migration in `backend/src/database/migrations`.
+- **Backend** (Rust — Axum, SQLx, Socketioxide):
+  - Scope every query to `auth.organization_id`. Data must never leak between workspaces.
+  - Check permissions on new endpoints with `auth.require_permission(&state.db, resource, action).await?`.
+  - No `unwrap()`, `panic!()`, or `todo!()` in non-test code.
+  - Schema changes need a **new** SQLx migration in `backend/migrations/`.
     Never edit a migration that is already merged.
-  - Add tests for new logic (`*.spec.ts` next to the code).
+  - Follow the module layout in `backend/STRUCTURE.md` and add unit/integration tests.
+  - Keep `soocify-core` extension-friendly via `CoreExtension` without coupling to private add-ons.
 - **Frontend** (Next.js, React, Tailwind):
   - Use Tailwind and the components in `@/components/ui`. No MUI or other UI kits.
   - Keep server data in React Query hooks under `src/hooks`.
-- **Dependencies**: only add one with a reason in the PR description.
-- **Secrets**: never commit keys or `.env` files. Add new variables, empty, to
-  `.env.example`.
-- **No unrelated changes**: reformatting or renaming outside your change makes
-  review harder and will be asked to be split out.
+- **Dependencies**: only add one with a clear reason in the PR description.
+- **Secrets**: never commit keys or `.env` files. Add new variables, empty, to `.env.example`.
+- **No unrelated changes**: reformatting or renaming outside your change makes review harder and will be asked to be split out.
 
 ## Running it locally
 
-See [docs/development.md](docs/development.md). Before pushing, run the checks CI runs:
+See [docs/development.md](docs/development.md). Before pushing, run the same checks CI runs:
 
 ```bash
-cd backend  && yarn lint && npx tsc --noEmit && npx jest src && npm run test:e2e
-cd frontend && yarn lint && npx tsc --noEmit && yarn test:e2e
+cd backend  && cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
+cd frontend && yarn lint && npx tsc --noEmit -p tsconfig.json && yarn build
 ```
 
-New behaviour needs tests: a unit test beside the code, an API case in
-`backend/test/e2e/`, or a browser case in `frontend/e2e/` for user-facing flows.
+New behaviour needs tests: a `#[cfg(test)]` unit test beside the code, an integration test in `backend/tests/`, or a browser test in `frontend/e2e/` for user-facing flows.
 
 ## Reporting bugs and security issues
 
 Use the issue templates for bugs and features. Report security problems
-privately, as described in [SECURITY.md](SECURITY.md).
+privately, as described in [SECURITY.md](SECURITY.md) (do **not** open a public issue).
 
-By contributing you agree that your work is released under this project's license
-([PolyForm Noncommercial 1.0.0](LICENSE)), and that Soocify may also offer your contribution
-under its commercial licences,
-and you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+## Contributor License Agreement (CLA) & Licensing
+
+By submitting a pull request, patch, or other contribution to Soocify, you certify and agree that:
+
+1. **Originality & Authority**: Your contribution is your original work (or you have the legal right to submit it on behalf of your employer/rights holder).
+2. **Public License**: Your contribution is licensed to the public under this repository's license ([PolyForm Noncommercial 1.0.0](LICENSE)).
+3. **Commercial Grant**: You grant Soocify a perpetual, worldwide, non-exclusive, royalty-free, irrevocable copyright and patent license to use, modify, redistribute, and offer your contribution under Soocify's commercial and enterprise licenses (including hosted SaaS offerings).
+4. **Trademarks**: This agreement does not grant rights to use Soocify's trademarks, logos, or brand names except as required to describe the origin of the software.
+5. **Code of Conduct**: You agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).

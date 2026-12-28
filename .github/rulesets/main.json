@@ -26,10 +26,11 @@
       "parameters": {
         "strict_required_status_checks_policy": true,
         "required_status_checks": [
-          { "context": "Backend (lint, typecheck, unit + API e2e tests, build)" },
+          { "context": "Backend Rust (fmt, clippy, unit/integration tests, migrate & seed)" },
           { "context": "Frontend (lint, typecheck, build)" },
           { "context": "Browser end-to-end (Playwright)" },
           { "context": "Docker images build" },
+          { "context": "Open-core boundary & secret leak check" },
           { "context": "PR title follows Conventional Commits" },
           { "context": "PR description is complete" },
           { "context": "PR is a reviewable size" },
