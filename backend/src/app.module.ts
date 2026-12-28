@@ -54,6 +54,7 @@ import { DeveloperModule } from './modules/developer/developer.module';
 import { BrandingModule } from './modules/branding/branding.module';
 import { BootstrapModule } from './modules/bootstrap/bootstrap.module';
 import { UsageModule } from './modules/usage/usage.module';
+import { loadEeModules } from './ee-modules';
 
 @Module({
   imports: [
@@ -160,6 +161,7 @@ import { UsageModule } from './modules/usage/usage.module';
     BrandingModule,
     BootstrapModule,
     UsageModule,
+    ...loadEeModules(),
   ],
   providers: [
     /**

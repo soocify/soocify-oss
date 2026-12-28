@@ -1,4 +1,5 @@
 import React from 'react';
+import { eeSettingsGroups } from '@/ee-slots';
 import {
   Timeline as TimelineIcon,
   Person as PersonIcon,
@@ -134,7 +135,11 @@ const EXACT_ONLY = ['/social-accounts'];
 export const SETTINGS_PATH_ALIASES: Record<string, string> = {};
 
 export function isSettingsPath(pathname: string): boolean {
-  return SETTINGS_PATHS.some((path) =>
+  const extraPaths = eeSettingsGroups
+    .flatMap((group) => group.items)
+    .map((item) => item.path)
+    .filter((p): p is string => Boolean(p));
+  return [...SETTINGS_PATHS, ...extraPaths].some((path) =>
     EXACT_ONLY.includes(path) ? pathname === path : pathname === path || pathname.startsWith(`${path}/`),
   );
 }

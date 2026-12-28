@@ -1,0 +1,17 @@
+[package]
+name = "soocify-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Soocify OSS CLI (database migrations, seeding, and admin tasks)"
+
+[dependencies]
+soocify-core.workspace = true
+tokio.workspace = true
+sqlx.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+bcrypt.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+anyhow.workspace = true

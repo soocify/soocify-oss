@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { eeSettingsPanels } from '@/ee-slots';
 import {
   Alert,
   Avatar,
@@ -179,6 +180,7 @@ export default function SettingsPage() {
     'security',
     'activity',
     'appearance',
+    ...eeSettingsPanels.map((panel) => panel.key),
   ];
   const tabIndex = (key: string) => tabKeys.indexOf(key);
 
@@ -1909,6 +1911,12 @@ export default function SettingsPage() {
                 is saved on this device and also available from the toggle in the top bar.
               </p>
             </CardBody>
+          )}
+
+          {eeSettingsPanels.map((panel) =>
+            currentTab === tabIndex(panel.key) ? (
+              <CardBody key={panel.key}>{panel.render()}</CardBody>
+            ) : null,
           )}
         </Card>
 

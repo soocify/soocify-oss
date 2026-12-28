@@ -1,0 +1,104 @@
+# Rejects any PR or push to soocify-oss that introduces private paths,
+# private module imports, secrets, or local machine paths.
+name: Leak Check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  leak-check:
+    name: Open-core boundary & secret leak check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check for forbidden paths and files
+        shell: bash
+        run: |
+          set -euo pipefail
+          FAILED=0
+
+          # 1. No files under ee/ or private module directories
+          EE_FILES=$(git ls-files \
+            'ee/**' '*/ee/**' \
+            'backend/src/modules/platform-admin/**' \
+            'backend/src/modules/billing/**' \
+            'backend/src/modules/payments/**' \
+            'backend/src/modules/marketplace/**' \
+            'backend/src/modules/advocacy/**' \
+            'backend/src/modules/community/**' \
+            'backend/src/modules/referrals/**' \
+            'backend/src/modules/coupons/**' \
+            'backend/src/modules/blog/**' \
+            'frontend/src/app/platform-admin/**' \
+            'frontend/src/app/(dashboard)/billing/**' \
+            'frontend/src/app/(dashboard)/advocacy/**' \
+            'frontend/src/app/(dashboard)/community/**' \
+            'frontend/src/app/(dashboard)/community-feed/**' \
+            2>/dev/null || true)
+          if [ -n "$EE_FILES" ]; then
+            echo "::error::Private ee/ or paid-module paths are forbidden in soocify-oss:"
+            echo "$EE_FILES"
+            FAILED=1
+          fi
+
+          # 2. No committed .env files (except .env.example / .env.*.example)
+          ENV_FILES=$(git ls-files | grep -E '(^|/)\.env(\.[^/]+)?$' | grep -vE '\.example$' || true)
+          if [ -n "$ENV_FILES" ]; then
+            echo "::error::Committed .env files are forbidden:"
+            echo "$ENV_FILES"
+            FAILED=1
+          fi
+
+          # 3. No private key files
+          KEY_FILES=$(git ls-files | grep -iE '\.(pem|key|p12|pfx)$' || true)
+          if [ -n "$KEY_FILES" ]; then
+            echo "::error::Private key files are forbidden:"
+            echo "$KEY_FILES"
+            FAILED=1
+          fi
+
+          exit $FAILED
+
+      - name: Check for private module imports, secrets, and local paths
+        shell: bash
+        run: |
+          set -euo pipefail
+          FAILED=0
+
+          # 1. Private module imports in TS/JS/Rust source
+          PRIVATE_IMPORTS=$(git grep -nE \
+            "(from ['\"][^'\"]*/(ee|billing|payments|marketplace|advocacy|referrals|coupons|blog|platform-admin)(/|['\"])|modules/community/|^[[:space:]]*use[[:space:]]+soocify_ee|crate::modules::(billing|payments|marketplace|advocacy|community|referrals|coupons|blog|platform_admin))" \
+            -- 'frontend/src' 'backend/src' 'backend-rs/crates' 2>/dev/null || true)
+          if [ -n "$PRIVATE_IMPORTS" ]; then
+            echo "::error::Forbidden private module import detected:"
+            echo "$PRIVATE_IMPORTS"
+            FAILED=1
+          fi
+
+          # 2. Hardcoded token / secret patterns
+          SECRET_HITS=$(git grep -nE \
+            "(\bsk_live_[A-Za-z0-9]{16,}|\bsk-(proj-|ant-)?[A-Za-z0-9_-]{24,}|\bAKIA[0-9A-Z]{16}\b|\bghp_[A-Za-z0-9]{30,}|\bxox[baprs]-[A-Za-z0-9-]{16,}|\bEAA[A-Za-z0-9]{30,}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----)" \
+            -- ':!.github/workflows/leak-check.yml' 2>/dev/null || true)
+          if [ -n "$SECRET_HITS" ]; then
+            echo "::error::Potential secret or private key detected:"
+            echo "$SECRET_HITS"
+            FAILED=1
+          fi
+
+          # 3. Local macOS / Linux home paths leaked in source
+          LOCAL_PATHS=$(git grep -nE '(/Users/[A-Za-z0-9._-]+/|/home/[A-Za-z0-9._-]+/)' \
+            -- ':!.github/workflows/leak-check.yml' 'frontend/src' 'backend/src' 'backend-rs/crates' 'backend-rs/tests' 2>/dev/null || true)
+          if [ -n "$LOCAL_PATHS" ]; then
+            echo "::error::Local machine path detected in source:"
+            echo "$LOCAL_PATHS"
+            FAILED=1
+          fi
+
+          exit $FAILED

@@ -92,6 +92,7 @@ import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { BuyAiCreditsModal, type AiCreditBalance } from '@/components/ai/BuyAiCreditsModal';
 import { DashboardSidebar, SidebarClient } from './DashboardSidebar';
 import { useOrgChanged } from '@/hooks/useOrgChanged';
+import { eeSettingsGroups, eeSidebarSlots } from '@/ee-slots';
 
 /**
  * How the sidebar is grouped.
@@ -811,6 +812,9 @@ export default function DashboardLayout({ children, sidebar }: DashboardLayoutPr
     groupedMenu.marketplace = groupedMenu.primary.filter((i) => MARKETPLACE_PAGES.includes(pageKeyOf(i.path)));
     groupedMenu.primary = groupedMenu.primary.filter((i) => !MARKETPLACE_PAGES.includes(pageKeyOf(i.path)));
   }
+  for (const slot of eeSidebarSlots) {
+    groupedMenu[slot.section] = [...groupedMenu[slot.section], ...slot.items];
+  }
 
   /**
    * The sidebar.
@@ -834,11 +838,14 @@ export default function DashboardLayout({ children, sidebar }: DashboardLayoutPr
     <SettingsSidebar
       // Entries whose page the role is refused (same check as the page guard) are
       // hidden, as in the app sidebar; empty groups go with them.
-      groups={settingsNavGroups({
-        showOrganization: hasPermission('settings', 'read'),
-        showApprovals: hasPermission('settings', 'read'),
-        showTeamActivity: userRole === 'admin' || userRole === 'super_admin',
-      })
+      groups={[
+        ...settingsNavGroups({
+          showOrganization: hasPermission('settings', 'read'),
+          showApprovals: hasPermission('settings', 'read'),
+          showTeamActivity: userRole === 'admin' || userRole === 'super_admin',
+        }),
+        ...eeSettingsGroups,
+      ]
         .map((group) => ({
           ...group,
           items: group.items.filter((item) => {
@@ -848,7 +855,10 @@ export default function DashboardLayout({ children, sidebar }: DashboardLayoutPr
         }))
         .filter((group) => group.items.length > 0)}
       activeKey={
-        settingsNavGroups({ showOrganization: true, showApprovals: true, showTeamActivity: true })
+        [
+          ...settingsNavGroups({ showOrganization: true, showApprovals: true, showTeamActivity: true }),
+          ...eeSettingsGroups,
+        ]
           .flatMap((group) => group.items)
           .find((item) => item.path && (pathname === item.path || pathname?.startsWith(`${item.path}/`)))
           ?.key ||

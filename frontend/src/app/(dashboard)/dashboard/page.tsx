@@ -17,6 +17,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { getUser } from '@/services/auth';
 import api from '@/services/api';
 import { PlatformIcon, getPlatformColor, getPlatformName } from '@/config/platforms';
+import { eeRoutes } from '@/ee-slots';
 
 interface DashboardStats {
   totalPosts: number;
@@ -255,7 +256,8 @@ export default function DashboardPage() {
         user.organization?.name === 'Platform Administration' ||
         user.role === 'super_admin';
 
-      if (isPlatformOwner) {
+      const hasPlatformAdminRoute = eeRoutes.some((r) => r.path === '/platform-admin');
+      if (isPlatformOwner && hasPlatformAdminRoute) {
         router.push('/platform-admin');
       }
     }

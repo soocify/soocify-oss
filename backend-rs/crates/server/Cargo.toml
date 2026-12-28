@@ -1,0 +1,20 @@
+[package]
+name = "soocify-server"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Soocify OSS HTTP + Socket.IO server binary"
+
+[features]
+default = []
+# Future private Enterprise add-on hook:
+# ee = ["dep:soocify-ee"]
+ee = []
+
+[dependencies]
+soocify-core.workspace = true
+axum.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+anyhow.workspace = true

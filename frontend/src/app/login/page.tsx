@@ -20,6 +20,7 @@ import { saveSession, saveOrganizations, setAuthCookies, signOut } from '@/servi
 import { AuthDivider, GOOGLE_SIGNUP_KEY, GoogleButton } from '@/components/auth/GoogleButton';
 import ThemeToggle from '@/components/ThemeToggle';
 import { safeInternalRedirect } from '@/utils/safeUrl';
+import { eeRoutes } from '@/ee-slots';
 
 const schema = yup.object({
   email: yup.string().email('Invalid email').required('Email is required'),
@@ -164,7 +165,8 @@ export default function LoginPage() {
         userWithOrg.role === 'SUPER_ADMIN' ||
         userWithOrg.role === 'platform_admin';
 
-      if (isPlatformOwner) {
+      const hasPlatformAdminRoute = eeRoutes.some((r) => r.path === '/platform-admin');
+      if (isPlatformOwner && hasPlatformAdminRoute) {
         router.push('/platform-admin');
         return;
       }
