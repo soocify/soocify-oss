@@ -1,7 +1,6 @@
-use axum::{
-    extract::FromRequestParts,
-    http::{header, request::Parts},
-};
+pub mod cookies;
+
+use axum::{extract::FromRequestParts, http::request::Parts};
 use chrono::{DateTime, Utc};
 use jsonwebtoken::{decode, encode, DecodingKey, EncodingKey, Header, Validation};
 use serde::{Deserialize, Serialize};
@@ -289,38 +288,7 @@ impl FromRequestParts<AppState> for AuthUser {
 }
 
 pub fn extract_bearer_or_cookie(parts: &Parts) -> Option<String> {
-    if let Some(auth) = parts
-        .headers
-        .get(header::AUTHORIZATION)
-        .and_then(|v| v.to_str().ok())
-    {
-        if let Some(token) = auth
-            .strip_prefix("Bearer ")
-            .or_else(|| auth.strip_prefix("bearer "))
-        {
-            let trimmed = token.trim();
-            if !trimmed.is_empty() {
-                return Some(trimmed.to_string());
-            }
-        }
-    }
-
-    if let Some(cookie_hdr) = parts
-        .headers
-        .get(header::COOKIE)
-        .and_then(|v| v.to_str().ok())
-    {
-        for part in cookie_hdr.split(';') {
-            let trimmed = part.trim();
-            if let Some(val) = trimmed.strip_prefix("access_token=") {
-                if !val.is_empty() {
-                    return Some(val.to_string());
-                }
-            }
-        }
-    }
-
-    None
+    cookies::extract_access_token_from_headers(&parts.headers).map(|(token, _)| token)
 }
 
 /// Checks effective permission for a user: per-user exception wins over role grant.

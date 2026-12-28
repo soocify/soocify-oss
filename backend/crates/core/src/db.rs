@@ -47,6 +47,8 @@ pub async fn connect_pool(cfg: &DbConfig, max_connections: u32) -> anyhow::Resul
 }
 
 pub async fn run_migrations(pool: &PgPool) -> anyhow::Result<()> {
-    sqlx::migrate!("../../migrations").run(pool).await?;
+    let mut migrator = sqlx::migrate!("../../migrations");
+    migrator.set_ignore_missing(true);
+    migrator.run(pool).await?;
     Ok(())
 }

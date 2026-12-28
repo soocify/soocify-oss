@@ -4,6 +4,7 @@ pub mod google_business;
 pub mod linkedin;
 pub mod mastodon;
 pub mod meta;
+pub mod oauth;
 pub mod pinterest;
 pub mod publisher;
 pub mod tiktok;
@@ -51,6 +52,7 @@ pub fn router() -> Router<AppState> {
         .route("/social-accounts/{id}/sync", post(handle_sync_account))
         .route("/media/presign", post(handle_presign_upload))
         .route("/media/confirm", post(handle_confirm_upload))
+        .merge(oauth::oauth_router())
 }
 
 /// Dispatches a publish operation to the concrete platform adapter.

@@ -2224,6 +2224,7 @@ dependencies = [
  "lettre",
  "rand 0.9.5",
  "reqwest",
+ "rustls",
  "serde",
  "serde_json",
  "sha2",
@@ -2231,12 +2232,14 @@ dependencies = [
  "sqlx",
  "thiserror",
  "tokio",
+ "tokio-rustls",
  "tower",
  "tower-http",
  "tracing",
  "urlencoding",
  "utoipa",
  "uuid",
+ "webpki-roots 0.26.11",
 ]
 
 [[package]]

@@ -90,6 +90,7 @@ pub fn build_router_with_extensions(
         .merge(modules::account_types::router())
         .merge(modules::branding::router())
         .merge(modules::auth::router())
+        .merge(auth::cookies::csrf_router())
         .merge(modules::bootstrap::router())
         .merge(modules::permissions::router())
         .merge(modules::organizations::router())
@@ -233,6 +234,8 @@ fn build_cors(state: &AppState) -> CorsLayer {
             header::AUTHORIZATION,
             header::COOKIE,
             HeaderName::from_static("x-api-key"),
+            HeaderName::from_static("x-csrf-token"),
+            HeaderName::from_static("x-auth-mode"),
             HeaderName::from_static("x-requested-with"),
             HeaderName::from_static("x-client-user-agent"),
             HeaderName::from_static("x-client-platform"),

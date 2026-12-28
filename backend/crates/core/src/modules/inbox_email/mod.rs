@@ -1,5 +1,6 @@
 pub mod dto;
 pub mod handlers;
+pub mod imap_sync;
 pub mod model;
 pub mod repo;
 pub mod service;

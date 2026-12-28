@@ -300,6 +300,39 @@ async fn poc_live_router_serves_all_oss_endpoints_and_envelopes() {
     assert_eq!(pub_json["success"], false);
     assert_eq!(pub_json["statusCode"], 401);
 
+    // 4b. CSRF endpoint issues sf_csrf cookie and X-CSRF-Token header
+    let csrf_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/auth/csrf")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(csrf_resp.status(), StatusCode::OK);
+    assert!(csrf_resp.headers().contains_key("x-csrf-token"));
+    let set_cookie = csrf_resp
+        .headers()
+        .get(header::SET_COOKIE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    assert!(set_cookie.contains("sf_csrf="));
+
+    // 4c. Social OAuth auth-url route is mounted and protected
+    let oauth_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/social-accounts/twitter/auth-url")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(oauth_resp.status(), StatusCode::UNAUTHORIZED);
+
     // 5. Unauthenticated MCP POST returns 401 with RFC 9728 WWW-Authenticate header
     let mcp_resp = app
         .oneshot(

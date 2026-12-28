@@ -224,6 +224,14 @@ pub fn spawn_background_schedulers(state: AppState) -> SchedulerHandle {
             run_inbox_lead_inactivity,
         ),
         spawn_periodic_job(
+            state.clone(),
+            "inbox_email_imap_sync",
+            Duration::from_secs(5 * 60),
+            Duration::from_secs(75),
+            shutdown_rx.clone(),
+            run_inbox_email_imap_sync,
+        ),
+        spawn_periodic_job(
             state,
             "cleanup_sweeps",
             Duration::from_secs(24 * 60 * 60),
@@ -239,6 +247,16 @@ pub fn spawn_background_schedulers(state: AppState) -> SchedulerHandle {
         shutdown_tx,
         handles,
     }
+}
+
+async fn run_inbox_email_imap_sync(state: AppState) -> anyhow::Result<()> {
+    let synced = crate::modules::inbox_email::imap_sync::sync_all_active_email_accounts(&state.db)
+        .await
+        .map_err(|e| anyhow::anyhow!("{e}"))?;
+    if synced > 0 {
+        tracing::info!(synced, "Synced inbox email accounts via IMAP");
+    }
+    Ok(())
 }
 
 fn spawn_periodic_job<F, Fut>(
