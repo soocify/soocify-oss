@@ -1,56 +1,37 @@
-# Backend image.
-#
-# Three stages so the runtime carries only what it needs to run: the built JS, the
-# production dependencies, and the email templates. The previous single-stage copy
-# of /app shipped the whole source tree, dev dependencies and a JDK — several
-# hundred megabytes that never execute.
+# Multi-stage minimal Rust production image for Soocify OSS backend workspace
+FROM rust:1.88-bookworm AS builder
 
-# ---- deps: production node_modules, cached on the lockfile alone -------------
-FROM node:22.14.0-slim AS deps
-WORKDIR /app
-COPY package.json yarn.lock ./
-RUN yarn install --frozen-lockfile --production && cp -R node_modules /prod_modules
-# The build needs dev dependencies too; installing over the same cache is cheaper
-# than a second cold install.
-RUN yarn install --frozen-lockfile
-
-# ---- build ------------------------------------------------------------------
-FROM node:22.14.0-slim AS builder
-WORKDIR /app
-COPY --from=deps /app/node_modules ./node_modules
-COPY . .
-RUN yarn build
-
-# ---- runtime ----------------------------------------------------------------
-FROM node:22.14.0-slim AS runner
 WORKDIR /app
 
-ENV NODE_ENV=production
+# Copy workspace manifests first for dependency caching
+COPY Cargo.toml Cargo.lock ./
+COPY .cargo ./.cargo
+COPY crates/core/Cargo.toml ./crates/core/Cargo.toml
+COPY crates/server/Cargo.toml ./crates/server/Cargo.toml
+COPY crates/cli/Cargo.toml ./crates/cli/Cargo.toml
+RUN mkdir -p crates/core/src crates/server/src crates/cli/src \
+  && echo "" > crates/core/src/lib.rs \
+  && echo "fn main() {}" > crates/server/src/main.rs \
+  && echo "fn main() {}" > crates/cli/src/main.rs \
+  && cargo build --release --workspace || true
 
-# Postgres client libraries for TypeORM, and curl for the healthcheck.
+# Copy full workspace sources and build server + CLI binaries
+COPY migrations ./migrations
+COPY crates ./crates
+RUN touch crates/core/src/lib.rs crates/server/src/main.rs crates/cli/src/main.rs \
+  && cargo build --release --bin soocify-server --bin soocify-cli
+
+FROM debian:bookworm-slim AS runtime
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl \
-    && rm -rf /var/lib/apt/lists/*
+  && apt-get install -y --no-install-recommends ca-certificates libssl3 curl ffmpeg \
+  && rm -rf /var/lib/apt/lists/*
 
-COPY --from=deps /prod_modules ./node_modules
-COPY --from=builder /app/dist ./dist
-# Email templates are read from disk at run time, and the build copies them into
-# dist; this is the fallback path MailService probes.
-COPY --from=builder /app/pug ./pug
-COPY package.json ./
-
-# Migrations run from the compiled config, so ts-node is not needed at run time.
-COPY --from=builder /app/typeorm.config.js* ./
-
-# Uploads live on a volume; the directory has to exist for the first write.
-RUN mkdir -p uploads && chown -R node:node /app
-
-# Never root: a compromised process should not own the filesystem it runs on.
-USER node
+WORKDIR /app
+COPY --from=builder /app/target/release/soocify-server /usr/local/bin/soocify-server
+COPY --from=builder /app/target/release/soocify-cli /usr/local/bin/soocify-cli
 
 EXPOSE 3001
+ENV PORT=3001
+ENV NODE_ENV=production
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
-  CMD curl -fsS http://127.0.0.1:3001/api/v1/system/health || exit 1
-
-CMD ["node", "dist/src/main.js"]
+CMD ["soocify-server"]

@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   backend:
-    name: Backend (lint, typecheck, unit + API e2e tests, build)
+    name: Backend Rust (fmt, clippy, unit/integration tests, migrate & seed)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -36,9 +36,6 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U soocify"
           --health-interval 5s --health-timeout 5s --health-retries 10
-      redis:
-        image: redis:7-alpine
-        ports: ['6379:6379']
     env:
       NODE_ENV: test
       DB_HOST: localhost
@@ -46,42 +43,10 @@ jobs:
       DB_USERNAME: soocify
       DB_PASSWORD: soocify
       DB_NAME: soocify
-      REDIS_HOST: localhost
-      REDIS_PORT: 6379
-      # Throwaway values for the test run only.
+      # Throwaway values for the CI run only.
       JWT_SECRET: ci-jwt-secret-not-for-production
       JWT_REFRESH_SECRET: ci-refresh-secret-not-for-production
       ENCRYPTION_KEY: 0000000000000000000000000000000000000000000000000000000000000000
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: yarn
-          cache-dependency-path: backend/yarn.lock
-      - run: yarn install --frozen-lockfile
-      - name: Lint
-        run: yarn lint
-      - name: Typecheck
-        run: npx tsc --noEmit -p tsconfig.json
-      - name: Unit tests
-        run: npx jest src --ci
-      - name: Migrations apply to an empty database
-        run: npm run migration:run
-      - name: Default data seeds
-        run: npm run seed:defaults
-      - name: API end-to-end tests (signup, posts, roles, API keys, MCP)
-        run: npm run test:e2e -- --ci --forceExit
-      - name: Build
-        run: yarn build
-
-  backend-rs:
-    name: Backend Rust (fmt, clippy, test)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: backend-rs
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@1.88.0
@@ -89,13 +54,17 @@ jobs:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: backend-rs
+          workspaces: backend
       - name: Format check
         run: cargo fmt --all -- --check
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
-      - name: Tests
+      - name: Unit, integration & PoC parity tests
         run: cargo test --workspace
+      - name: Migrations apply to an empty database
+        run: cargo run -p soocify-cli -- migrate
+      - name: Default data seeds
+        run: cargo run -p soocify-cli -- seed
 
   frontend:
     name: Frontend (lint, typecheck, build)
@@ -138,9 +107,6 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U soocify"
           --health-interval 5s --health-timeout 5s --health-retries 10
-      redis:
-        image: redis:7-alpine
-        ports: ['6379:6379']
     env:
       NODE_ENV: test
       DB_HOST: localhost
@@ -148,9 +114,8 @@ jobs:
       DB_USERNAME: soocify
       DB_PASSWORD: soocify
       DB_NAME: soocify
-      REDIS_HOST: localhost
-      REDIS_PORT: 6379
       PORT: 3001
+      API_URL: http://localhost:3001
       FRONTEND_URL: http://localhost:3000
       CORS_ORIGINS: http://localhost:3000
       JWT_SECRET: ci-jwt-secret-not-for-production
@@ -163,21 +128,22 @@ jobs:
       E2E_API_URL: http://localhost:3001/api/v1
     steps:
       - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.88.0
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: yarn
-          cache-dependency-path: |
-            backend/yarn.lock
-            frontend/yarn.lock
-      - name: Start the API
+          cache-dependency-path: frontend/yarn.lock
+      - name: Build & start the Rust API
         working-directory: backend
         run: |
-          yarn install --frozen-lockfile
-          npm run migration:run
-          npm run seed:defaults
-          yarn build
-          nohup node dist/src/main.js > ../api.log 2>&1 &
+          cargo build --release --bin soocify-cli --bin soocify-server
+          ./target/release/soocify-cli migrate
+          ./target/release/soocify-cli seed
+          nohup ./target/release/soocify-server > ../api.log 2>&1 &
       - name: Start the web app
         working-directory: frontend
         run: |
@@ -186,7 +152,7 @@ jobs:
           nohup yarn start -p 3000 > ../web.log 2>&1 &
       - name: Wait for both
         run: |
-          npx --yes wait-on -t 120000 http://localhost:3001/api/v1/mcp http://localhost:3000/login
+          npx --yes wait-on -t 120000 http://localhost:3001/api/v1/system/health http://localhost:3000/login
       - name: Install the browser
         working-directory: frontend
         run: npx playwright install --with-deps chromium
@@ -211,7 +177,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Backend image
+      - name: Backend image (Rust)
         run: docker build -t soocify-backend:ci backend
       - name: Frontend image
         run: docker build -t soocify-frontend:ci --build-arg NEXT_PUBLIC_API_URL=http://localhost:3001/api/v1 frontend

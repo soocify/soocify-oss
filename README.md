@@ -55,16 +55,15 @@ The self-hosted edition has **no plans, limits or credits**: every workspace get
 
 ## Quick start
 
-Requirements: **Docker**, or Node 22 + Postgres 16 + Redis 7.
+Requirements: **Docker**, or Rust 1.88+ & Node 22 + PostgreSQL 16.
 
 ```bash
 git clone <your fork> soocify && cd soocify
-cp backend/.env.example backend/.env     # fill in the "Required" block
+cp backend/.env.example backend/.env     # fill in secrets
 docker compose --env-file backend/.env up -d --build
 
-cd backend && npm install
-DB_HOST=localhost npm run migration:run  # create the tables
-DB_HOST=localhost npm run seed:defaults  # roles, permissions, menu
+docker compose exec backend soocify-cli migrate  # create the tables
+docker compose exec backend soocify-cli seed     # roles, permissions, menu
 ```
 
 Open **http://localhost:3000/register**, create your workspace, then connect your
@@ -114,15 +113,15 @@ client, the full tool reference and the safety model are in the **[MCP guide](do
 
 ## Tech stack
 
-**Backend:** NestJS · TypeORM · PostgreSQL 16 · Redis 7 · socket.io · ffmpeg
+**Backend:** Rust (Axum 0.8 · SQLx · Socketioxide · Tokio · Lettre · Utoipa) · PostgreSQL 16 · ffmpeg
 **Frontend:** Next.js 16 · React 18 · TanStack Query · Tailwind CSS
-**Quality:** ESLint · TypeScript · Jest (259 unit tests, 30 API end-to-end tests) · Playwright · CodeQL
+**Quality:** rustfmt · Clippy (`-D warnings`) · Cargo tests · ESLint · TypeScript · Playwright · CodeQL
 
 ```
-backend/    NestJS API, migrations, seeds, e2e tests
+backend/    Rust Cargo workspace (crates/{core,server,cli}), SQLx migrations, integration & parity tests
 frontend/   Next.js web app, Playwright tests
 docs/       Guides, screenshots, demo video
-.github/    CI, PR rules, AI review, CodeQL, Dependabot
+.github/    CI, leak-check, PR rules, AI review, CodeQL, Dependabot
 ```
 
 ## Contributing

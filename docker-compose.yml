@@ -1,8 +1,9 @@
-# Self-hosted Soocify: Postgres, Redis, the API and the web app.
+# Self-hosted Soocify: Postgres, the Rust API server and the Next.js web app.
 #
 #   cp backend/.env.example backend/.env       # fill in secrets
-#   docker compose up -d --build
-#   (cd backend && npm install && npm run migration:run)   # first run, and after upgrades
+#   docker compose --env-file backend/.env up -d --build
+#   docker compose exec backend soocify-cli migrate
+#   docker compose exec backend soocify-cli seed
 #
 # The app is then on http://localhost:3000 and the API on http://localhost:3001.
 services:
@@ -15,14 +16,13 @@ services:
       POSTGRES_DB: ${DB_NAME:-soocify}
     volumes:
       - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${DB_USERNAME:-soocify}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
     ports:
       - '5432:5432'
-
-  redis:
-    image: redis:7-alpine
-    restart: unless-stopped
-    volumes:
-      - redis-data:/data
 
   backend:
     build: ./backend
@@ -30,10 +30,10 @@ services:
     env_file: ./backend/.env
     environment:
       DB_HOST: postgres
-      REDIS_HOST: redis
+      DB_PORT: 5432
     depends_on:
-      - postgres
-      - redis
+      postgres:
+        condition: service_healthy
     ports:
       - '3001:3001'
 
@@ -51,4 +51,3 @@ services:
 
 volumes:
   postgres-data:
-  redis-data:

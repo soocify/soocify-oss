@@ -27,15 +27,15 @@ jobs:
           # 1. No files under ee/ or private module directories
           EE_FILES=$(git ls-files \
             'ee/**' '*/ee/**' \
-            'backend/src/modules/platform-admin/**' \
-            'backend/src/modules/billing/**' \
-            'backend/src/modules/payments/**' \
-            'backend/src/modules/marketplace/**' \
-            'backend/src/modules/advocacy/**' \
-            'backend/src/modules/community/**' \
-            'backend/src/modules/referrals/**' \
-            'backend/src/modules/coupons/**' \
-            'backend/src/modules/blog/**' \
+            'backend/crates/core/src/modules/platform_admin/**' \
+            'backend/crates/core/src/modules/billing/**' \
+            'backend/crates/core/src/modules/payments/**' \
+            'backend/crates/core/src/modules/marketplace/**' \
+            'backend/crates/core/src/modules/advocacy/**' \
+            'backend/crates/core/src/modules/community/**' \
+            'backend/crates/core/src/modules/referrals/**' \
+            'backend/crates/core/src/modules/coupons/**' \
+            'backend/crates/core/src/modules/blog/**' \
             'frontend/src/app/platform-admin/**' \
             'frontend/src/app/(dashboard)/billing/**' \
             'frontend/src/app/(dashboard)/advocacy/**' \
@@ -75,7 +75,7 @@ jobs:
           # 1. Private module imports in TS/JS/Rust source
           PRIVATE_IMPORTS=$(git grep -nE \
             "(from ['\"][^'\"]*/(ee|billing|payments|marketplace|advocacy|referrals|coupons|blog|platform-admin)(/|['\"])|modules/community/|^[[:space:]]*use[[:space:]]+soocify_ee|crate::modules::(billing|payments|marketplace|advocacy|community|referrals|coupons|blog|platform_admin))" \
-            -- 'frontend/src' 'backend/src' 'backend-rs/crates' 2>/dev/null || true)
+            -- 'frontend/src' 'backend/crates' 2>/dev/null || true)
           if [ -n "$PRIVATE_IMPORTS" ]; then
             echo "::error::Forbidden private module import detected:"
             echo "$PRIVATE_IMPORTS"
@@ -94,7 +94,7 @@ jobs:
 
           # 3. Local macOS / Linux home paths leaked in source
           LOCAL_PATHS=$(git grep -nE '(/Users/[A-Za-z0-9._-]+/|/home/[A-Za-z0-9._-]+/)' \
-            -- ':!.github/workflows/leak-check.yml' 'frontend/src' 'backend/src' 'backend-rs/crates' 'backend-rs/tests' 2>/dev/null || true)
+            -- ':!.github/workflows/leak-check.yml' 'frontend/src' 'backend/crates' 'backend/tests' 2>/dev/null || true)
           if [ -n "$LOCAL_PATHS" ]; then
             echo "::error::Local machine path detected in source:"
             echo "$LOCAL_PATHS"
