@@ -62,6 +62,7 @@ import {
 } from '@/components/icons';
 import { useTheme, ThemePreference } from '@/contexts/ThemeContext';
 import SettingsSidebar from '@/components/layouts/SettingsSidebar';
+import AiProvidersPanel from '@/components/settings/AiProvidersPanel';
 import api from '@/services/api';
 import { useUser } from '@/hooks/useUser';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -174,7 +175,7 @@ export default function SettingsPage() {
 
   const tabKeys = [
     'profile',
-    ...(showOrganizationTab ? ['organization'] : []),
+    ...(showOrganizationTab ? ['organization', 'ai-providers'] : []),
     ...(showApprovalsTab ? ['approvals'] : []),
     'notifications',
     'security',
@@ -1350,6 +1351,13 @@ export default function SettingsPage() {
               >
                 Save Changes
               </Button>
+            </CardBody>
+          )}
+
+          {/* AI Providers */}
+          {showOrganizationTab && currentTab === tabIndex('ai-providers') && (
+            <CardBody>
+              <AiProvidersPanel />
             </CardBody>
           )}
 

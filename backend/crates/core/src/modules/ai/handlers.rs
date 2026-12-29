@@ -13,11 +13,51 @@ use super::{
         CreateAiTemplateDto, GenerateContentDto, ListGenerationsQuery, ProfileQuery,
         UpdateAiProfileDto, UpdateAiTemplateDto, UsageQuery,
     },
+    providers::{self, AiProvidersView, UpdateAiProvidersDto},
     service,
 };
 
-pub async fn status(_auth: AuthUser) -> AppResult<ApiResponse<Value>> {
-    Ok(ApiResponse::ok(service::status()))
+async fn require_provider_access(auth: &AuthUser, db: &sqlx::PgPool, write: bool) -> AppResult<()> {
+    let dev_action = if write { "manage" } else { "read" };
+    if auth
+        .require_permission(db, "developer", dev_action)
+        .await
+        .is_ok()
+    {
+        return Ok(());
+    }
+    let settings_action = if write { "update" } else { "read" };
+    auth.require_permission(db, "settings", settings_action)
+        .await
+}
+
+pub async fn status(
+    auth: AuthUser,
+    State(state): State<AppState>,
+) -> AppResult<ApiResponse<Value>> {
+    Ok(ApiResponse::ok(
+        service::status(&state.db, auth.organization_id).await,
+    ))
+}
+
+pub async fn get_providers(
+    auth: AuthUser,
+    State(state): State<AppState>,
+) -> AppResult<ApiResponse<AiProvidersView>> {
+    require_provider_access(&auth, &state.db, false).await?;
+    let view = providers::get_providers(&state.db, auth.organization_id).await?;
+    Ok(ApiResponse::ok(view))
+}
+
+pub async fn update_providers(
+    auth: AuthUser,
+    State(state): State<AppState>,
+    Json(body): Json<UpdateAiProvidersDto>,
+) -> AppResult<ApiResponse<AiProvidersView>> {
+    require_provider_access(&auth, &state.db, true).await?;
+    let view = providers::update_providers(&state.db, auth.organization_id, body).await?;
+    state.emit_org_changed(auth.organization_id, &["ai", "settings"]);
+    Ok(ApiResponse::ok(view))
 }
 
 pub async fn get_profile(

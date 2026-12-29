@@ -217,6 +217,7 @@ async fn unauthenticated_requests_are_rejected_across_protected_modules() {
         "/api/v1/notifications",
         "/api/v1/developer/keys",
         "/api/v1/developer/webhooks",
+        "/api/v1/ai/providers",
         "/api/v1/ads/platforms",
         "/api/v1/discord/status",
         "/api/v1/discord/servers",

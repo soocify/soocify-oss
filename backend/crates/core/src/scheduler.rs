@@ -25,7 +25,7 @@ use crate::{
     modules::{
         ai::{
             model::{AiProviderConfig, AiProviderKind},
-            repo as ai_repo,
+            providers as ai_providers, repo as ai_repo,
         },
         content_sources::{model::RssFeedRow, service as content_sources_service},
         inbox_leads::{dto::LeadStage, service as inbox_leads_service},
@@ -1075,16 +1075,16 @@ async fn run_ai_generation_worker(state: AppState) -> anyhow::Result<()> {
         return Ok(());
     }
 
-    let base_provider = AiProviderConfig::detect();
-
     for job in claimed {
         let started = Instant::now();
 
-        let Some(mut provider) = base_provider.clone() else {
+        let Some(mut provider) =
+            ai_providers::resolve_ai_studio_provider(&state.db, job.organization_id).await
+        else {
             let _ = ai_repo::mark_generation_failed(
                 &state.db,
                 job.id,
-                "AI provider is not configured. Set OPENAI_API_KEY, GEMINI_API_KEY, or AI_API_KEY.",
+                "AI provider is not configured. Add an API key in Settings → AI Providers or set OPENAI_API_KEY, GEMINI_API_KEY, or AI_API_KEY in .env.",
                 0,
             )
             .await;

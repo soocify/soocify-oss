@@ -424,7 +424,9 @@ async fn run_rounds(
     user_id: Option<Uuid>,
     usage: &mut TokenUsageAccumulator,
 ) -> AppResult<()> {
-    let Some(provider) = AiChatProviderConfig::detect() else {
+    let Some(provider) =
+        crate::modules::ai::providers::resolve_ai_chat_provider(db, organization_id).await
+    else {
         let fallback = build_offline_fallback(db, organization_id, None).await;
         repo::insert_message(
             db,

@@ -8,6 +8,7 @@ use crate::state::AppState;
 pub mod dto;
 pub mod handlers;
 pub mod model;
+pub mod providers;
 pub mod repo;
 pub mod service;
 
@@ -18,6 +19,10 @@ pub use service::*;
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/ai/status", get(handlers::status))
+        .route(
+            "/ai/providers",
+            get(handlers::get_providers).put(handlers::update_providers),
+        )
         .route(
             "/ai/profile",
             get(handlers::get_profile).put(handlers::update_profile),

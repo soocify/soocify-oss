@@ -1155,6 +1155,21 @@ class ApiService implements Pick<AxiosInstance, 'get' | 'post' | 'put' | 'delete
     return this.api.get('/ai/status');
   }
 
+  /** Configured workspace / env AI provider status (keys are masked). */
+  async getAiProviders() {
+    return this.api.get('/ai/providers');
+  }
+
+  /** Update workspace AI provider keys, models, base URLs, and default provider. */
+  async updateAiProviders(data: {
+    defaultProvider?: string;
+    openai?: { apiKey?: string; clearApiKey?: boolean; model?: string; baseUrl?: string };
+    gemini?: { apiKey?: string; clearApiKey?: boolean; model?: string };
+    anthropic?: { apiKey?: string; clearApiKey?: boolean; model?: string; baseUrl?: string };
+  }) {
+    return this.api.put('/ai/providers', data);
+  }
+
   /** The brand parameters applied to every generation. */
   async getAiProfile(clientId?: string) {
     return this.api.get('/ai/profile', {

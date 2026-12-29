@@ -14,11 +14,11 @@ use super::{
         UpdateAiProfileDto, UpdateAiTemplateDto, UsageQuery,
     },
     model::{AiProviderConfig, AiProviderKind},
-    repo,
+    providers, repo,
 };
 
-pub fn status() -> Value {
-    let provider = AiProviderConfig::detect();
+pub async fn status(pool: &PgPool, organization_id: Uuid) -> Value {
+    let provider = providers::resolve_ai_studio_provider(pool, organization_id).await;
     let configured = provider.is_some();
 
     json!({
@@ -189,11 +189,13 @@ pub async fn generate(
         ));
     }
 
-    let mut provider = AiProviderConfig::detect().ok_or_else(|| {
-        AppError::bad_request(
-            "AI provider is not configured. Set OPENAI_API_KEY, GEMINI_API_KEY, or AI_API_KEY.",
-        )
-    })?;
+    let mut provider = providers::resolve_ai_studio_provider(pool, organization_id)
+        .await
+        .ok_or_else(|| {
+            AppError::bad_request(
+                "AI provider is not configured. Add an API key in Settings → AI Providers or set OPENAI_API_KEY, GEMINI_API_KEY, or AI_API_KEY in .env.",
+            )
+        })?;
 
     if let Some(ref model_override) = body.model {
         let trimmed = model_override.trim();
