@@ -18,6 +18,7 @@ import * as yup from 'yup';
 import api from '@/services/api';
 import { saveSession, saveOrganizations, setAuthCookies, signOut } from '@/services/auth';
 import { AuthDivider, GOOGLE_SIGNUP_KEY, GoogleButton } from '@/components/auth/GoogleButton';
+import { NativeServerPicker } from '@/components/auth/NativeServerPicker';
 import ThemeToggle from '@/components/ThemeToggle';
 import { safeInternalRedirect } from '@/utils/safeUrl';
 import { eeRoutes } from '@/ee-slots';
@@ -476,6 +477,7 @@ export default function LoginPage() {
             </div>
           ) : (
             <form onSubmit={handleSubmit(onSubmit)}>
+              <NativeServerPicker />
               <GoogleButton
                 onCredential={handleGoogle}
                 text="continue_with"
