@@ -895,7 +895,7 @@ export default function DashboardLayout({ children, sidebar }: DashboardLayoutPr
       isAgency={accountType === 'agency'}
       clients={sidebarClients}
       clientsLoading={!clientsLoaded}
-      storage={storageUsage}
+      storage={hasBillingModule ? storageUsage : null}
       credits={null}
       unconnectedPlatforms={unconnectedPlatforms}
       renderPlatformIcon={(platform, size) => (
