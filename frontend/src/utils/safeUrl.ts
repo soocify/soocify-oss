@@ -113,12 +113,21 @@ export function safeEmbedUrl(rawUrl: string | null | undefined): string | undefi
 export function safeImageUrl(rawUrl: string | null | undefined): string | undefined {
   if (!rawUrl || typeof rawUrl !== 'string') return undefined;
   const trimmed = rawUrl.trim();
-  if (!trimmed || /[\x00-\x1f\x7f]/.test(trimmed)) return undefined;
+  if (!trimmed || /[\x00-\x1f\x7f\\]/.test(trimmed)) return undefined;
   if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
-    return trimmed;
+    if (typeof window === 'undefined') return trimmed;
+    try {
+      const parsed = new URL(trimmed, window.location.origin);
+      if (parsed.origin !== window.location.origin) return undefined;
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return undefined;
+      return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    } catch {
+      return undefined;
+    }
   }
-  if (/^data:image\/(?:png|jpeg|jpg|gif|webp|avif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
-    return trimmed;
+  const dataMatch = /^data:image\/(png|jpeg|jpg|gif|webp|avif);base64,([A-Za-z0-9+/=]+)$/i.exec(trimmed);
+  if (dataMatch) {
+    return `data:image/${dataMatch[1].toLowerCase()};base64,${dataMatch[2]}`;
   }
   try {
     const parsed = new URL(trimmed);
