@@ -17,6 +17,9 @@ ci:
 docs:
   - changed-files:
       - any-glob-to-any-file: ['**/*.md', docs/**]
+wiki:
+  - changed-files:
+      - any-glob-to-any-file: docs/wiki/**
 dependencies:
   - changed-files:
       - any-glob-to-any-file: [backend/Cargo.lock, '**/Cargo.toml', frontend/yarn.lock, frontend/package.json]
