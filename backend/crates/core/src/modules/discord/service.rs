@@ -1836,15 +1836,15 @@ pub async fn update_server(
         body.insert("system_channel_id".to_string(), json!(welcome));
     }
     if let Some(ref icon_url) = input.icon_url {
-        if !(icon_url.starts_with("https://") || icon_url.starts_with("http://")) {
-            return Err(AppError::bad_request("iconUrl must be an HTTP(S) URL."));
-        }
+        let safe_url =
+            crate::modules::content_sources::service::validate_public_url_async(icon_url).await?;
         let client = reqwest::Client::builder()
             .timeout(Duration::from_secs(30))
+            .redirect(reqwest::redirect::Policy::none())
             .build()
             .map_err(|e| AppError::Internal(e.into()))?;
         let resp = client
-            .get(icon_url)
+            .get(safe_url)
             .send()
             .await
             .map_err(|e| AppError::bad_request(format!("Could not fetch icon: {e}")))?;

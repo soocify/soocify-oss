@@ -675,8 +675,12 @@ fn normalize_stages(inputs: Vec<LeadStageInput>) -> AppResult<Vec<LeadStage>> {
     const COLORS: &[&str] = &[
         "slate", "sky", "violet", "amber", "orange", "pink", "teal", "emerald", "rose",
     ];
+    const MAX_STAGES: usize = 32;
+    if inputs.len() > MAX_STAGES {
+        return Err(AppError::bad_request("Cannot define more than 32 stages"));
+    }
     let mut seen: HashSet<String> = HashSet::new();
-    let mut out = Vec::with_capacity(inputs.len());
+    let mut out = Vec::new();
 
     for item in inputs {
         let label = item.label.trim();

@@ -344,12 +344,22 @@ async fn call_llm_json(
                 .to_string()
         }
         LlmProviderKind::Gemini => {
+            if cfg.model.is_empty()
+                || cfg.model.len() > 128
+                || !cfg
+                    .model
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+            {
+                return Err(AppError::bad_request("Invalid Gemini model name"));
+            }
             let url = format!(
-                "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent?key={}",
-                cfg.model, cfg.api_key
+                "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent",
+                cfg.model
             );
             let resp = client
                 .post(&url)
+                .header("x-goog-api-key", &cfg.api_key)
                 .json(&json!({
                     "systemInstruction": {
                         "parts": [{ "text": system }]

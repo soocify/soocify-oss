@@ -1133,46 +1133,80 @@ pub async fn import_feed(db: &PgPool, feed: &RssFeedRow) -> usize {
 // ---------------------------------------------------------------------------
 
 pub fn validate_public_feed_url(raw: &str) -> Result<(), AppError> {
-    let trimmed = raw.trim();
-    let lower = trimmed.to_ascii_lowercase();
-    let rest = if lower.starts_with("https://") {
-        &trimmed[8..]
-    } else if lower.starts_with("http://") {
-        &trimmed[7..]
-    } else {
-        return Err(AppError::bad_request(
-            "A feed URL starts with http:// or https://",
-        ));
-    };
+    validate_public_url(raw).map(|_| ())
+}
 
-    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
-    let host_port = authority.rsplit('@').next().unwrap_or("");
-    let host = if let Some(stripped) = host_port.strip_prefix('[') {
-        stripped.split(']').next().unwrap_or("")
-    } else {
-        host_port.split(':').next().unwrap_or("")
+/// Validate a user-supplied outbound HTTP(S) URL against SSRF (blocks non-HTTP(S)
+/// schemes, localhost/`.local`/`.internal`, and private/loopback/link-local/CGNAT IPs).
+pub fn validate_public_url(raw: &str) -> Result<reqwest::Url, AppError> {
+    let trimmed = raw.trim();
+    let parsed = reqwest::Url::parse(trimmed)
+        .map_err(|_| AppError::bad_request("URL must be a valid http:// or https:// URL"))?;
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return Err(AppError::bad_request(
+            "URL must start with http:// or https://",
+        ));
     }
-    .to_lowercase();
+
+    let host = parsed
+        .host_str()
+        .map(str::to_ascii_lowercase)
+        .unwrap_or_default();
 
     if host.is_empty() {
-        return Err(AppError::bad_request("Feed URL must include a host name"));
+        return Err(AppError::bad_request("URL must include a host name"));
     }
 
-    if host == "localhost" || host.ends_with(".localhost") || host.ends_with(".local") {
+    if host == "localhost"
+        || host.ends_with(".localhost")
+        || host.ends_with(".local")
+        || host.ends_with(".internal")
+    {
         return Err(AppError::bad_request(
-            "Feed URL cannot target a local or private host",
+            "URL cannot target a local or private host",
         ));
     }
 
-    if let Ok(ip) = host.parse::<IpAddr>() {
+    let bare_host = host
+        .strip_prefix('[')
+        .and_then(|s| s.strip_suffix(']'))
+        .unwrap_or(&host);
+    if let Ok(ip) = bare_host.parse::<IpAddr>() {
         if is_private_ip(ip) {
             return Err(AppError::bad_request(
-                "Feed URL cannot target a local or private IP address",
+                "URL cannot target a local or private IP address",
             ));
         }
     }
 
-    Ok(())
+    Ok(parsed)
+}
+
+/// Async SSRF validator: validates syntax/host and resolves DNS to ensure every
+/// resolved IP address is public (rejects DNS rebinding to private/loopback IPs).
+pub async fn validate_public_url_async(raw: &str) -> Result<reqwest::Url, AppError> {
+    let parsed = validate_public_url(raw)?;
+    let host = parsed
+        .host_str()
+        .ok_or_else(|| AppError::bad_request("URL must include a host name"))?;
+    let port = parsed.port_or_known_default().unwrap_or(443);
+
+    let addrs = tokio::net::lookup_host((host, port))
+        .await
+        .map_err(|_| AppError::bad_request("Could not resolve host for URL"))?;
+    let mut saw_any = false;
+    for addr in addrs {
+        saw_any = true;
+        if is_private_ip(addr.ip()) {
+            return Err(AppError::bad_request(
+                "URL resolves to a local or private IP address",
+            ));
+        }
+    }
+    if !saw_any {
+        return Err(AppError::bad_request("Could not resolve host for URL"));
+    }
+    Ok(parsed)
 }
 
 fn is_private_ip(ip: IpAddr) -> bool {
@@ -1195,15 +1229,22 @@ fn is_private_ip(ip: IpAddr) -> bool {
 }
 
 async fn fetch_feed_items(url: &str) -> Result<Vec<ParsedFeedItem>, String> {
-    validate_public_feed_url(url).map_err(|e| e.to_string())?;
+    let safe_url = validate_public_url_async(url)
+        .await
+        .map_err(|e| e.to_string())?;
 
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(15))
+        .redirect(reqwest::redirect::Policy::none())
         .user_agent("Soocify/1.0 (+https://soocify.com)")
         .build()
         .map_err(|e| e.to_string())?;
 
-    let resp = client.get(url).send().await.map_err(|e| e.to_string())?;
+    let resp = client
+        .get(safe_url)
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
 
     if !resp.status().is_success() {
         return Err(format!("HTTP {}", resp.status().as_u16()));

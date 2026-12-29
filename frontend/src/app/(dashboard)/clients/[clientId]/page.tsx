@@ -481,7 +481,7 @@ export default function ClientDetailPage() {
 
       // Listen for OAuth callback
       const handleMessage = (event: MessageEvent) => {
-        if (!isAllowedOAuthOrigin(event.origin)) {
+        if (event.origin !== window.location.origin && !isAllowedOAuthOrigin(event.origin)) {
           return;
         }
 

@@ -3,6 +3,7 @@
 import React from 'react';
 import { cn } from './cn';
 import { Skeleton } from './Skeleton';
+import { safeImageUrl } from '@/utils/safeUrl';
 
 /**
  * Telling somebody what happened: alerts, spinners, avatars and icon buttons.
@@ -233,7 +234,8 @@ export function Avatar({
     setImgFailed(false);
   }, [src]);
 
-  const showImage = Boolean(src) && !imgFailed;
+  const safeSrc = safeImageUrl(src);
+  const showImage = Boolean(safeSrc) && !imgFailed;
 
   const initials = (name || '?')
     .split(' ')
@@ -260,7 +262,7 @@ export function Avatar({
       {showImage ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={src!}
+          src={safeSrc}
           alt={name || ''}
           // Google profile photos refuse some referrers; none is needed to show them.
           referrerPolicy="no-referrer"

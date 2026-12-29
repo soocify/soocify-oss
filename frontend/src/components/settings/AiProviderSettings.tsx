@@ -82,9 +82,16 @@ const PROVIDERS: Record<ProviderId, ProviderConfig> = {
 /** The backend's rule for an install that has never chosen: a Google URL means Gemini. */
 function inferProvider(d: Record<string, any>): ProviderId {
   if (d.AI_PROVIDER === 'gemini' || d.AI_PROVIDER === 'openai' || d.AI_PROVIDER === 'custom') return d.AI_PROVIDER;
-  const url = String(d.AI_API_URL ?? '');
-  if (url.includes('generativelanguage.googleapis.com')) return 'gemini';
-  if (url && !url.startsWith('https://api.openai.com')) return 'custom';
+  const rawUrl = String(d.AI_API_URL ?? '').trim();
+  if (rawUrl) {
+    try {
+      const parsed = new URL(rawUrl);
+      if (parsed.hostname === 'generativelanguage.googleapis.com') return 'gemini';
+      if (parsed.origin !== 'https://api.openai.com') return 'custom';
+    } catch {
+      return 'custom';
+    }
+  }
   return d.AI_API_KEY_SET ? 'openai' : 'gemini';
 }
 

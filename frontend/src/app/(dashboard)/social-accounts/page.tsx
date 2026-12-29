@@ -207,14 +207,7 @@ export default function SocialAccountsPage() {
 
     // Listen for OAuth success messages from popup
     const handleMessage = (event: MessageEvent) => {
-      // Log ALL messages for debugging
-      console.log('========== MESSAGE RECEIVED ==========');
-      console.log('[Message] Origin:', event.origin);
-      console.log('[Message] Data:', event.data);
-      console.log('[Message] Type:', event.data?.type);
-      console.log('[Message] Full event:', event);
-
-      if (!isAllowedOAuthOrigin(event.origin)) {
+      if (event.origin !== window.location.origin && !isAllowedOAuthOrigin(event.origin)) {
         return;
       }
 

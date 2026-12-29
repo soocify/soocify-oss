@@ -820,13 +820,18 @@ async fn download_source(
         }
     }
 
+    let safe_url = crate::modules::content_sources::service::validate_public_url_async(trimmed)
+        .await
+        .map_err(|_| AppError::bad_request("Video source URL must be a public http(s) URL."))?;
+
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(60))
+        .redirect(reqwest::redirect::Policy::none())
         .build()
         .map_err(|e| AppError::Internal(e.into()))?;
 
     let resp = client
-        .get(trimmed)
+        .get(safe_url)
         .send()
         .await
         .map_err(|_| AppError::bad_request("Could not read the video source."))?;
@@ -1232,7 +1237,7 @@ pub async fn filmstrip(state: &AppState, source_url: &str, count: u32) -> AppRes
     let duration = parse_ffmpeg_duration(&probe).unwrap_or(10.0);
     let step = duration / f64::from(frames);
 
-    let mut urls = Vec::with_capacity(frames as usize);
+    let mut urls = Vec::new();
     for idx in 0..frames {
         let output = work_dir.path().join(format!("frame-{idx}.jpg"));
         let args = vec![
