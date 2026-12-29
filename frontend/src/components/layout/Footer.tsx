@@ -42,7 +42,6 @@ const columns: FooterColumn[] = [
 
 const bottomLinks: FooterLink[] = [
   { name: 'Sign in', href: '/login' },
-  { name: 'Create account', href: '/register' },
 ];
 
 const socialLinks = [

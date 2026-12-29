@@ -222,11 +222,7 @@ export default function LoginPage() {
       const response = await api.googleSignIn(credential);
       const data = response.data;
       if (data?.needsSignup) {
-        sessionStorage.setItem(
-          GOOGLE_SIGNUP_KEY,
-          JSON.stringify({ signupToken: data.signupToken, profile: data.profile }),
-        );
-        router.push('/register?google=1');
+        setError('No account found for this email. Ask your workspace admin for an invitation.');
         return;
       }
       if (data?.requiresTwoFactor) {
@@ -533,13 +529,6 @@ export default function LoginPage() {
               <Button type="submit" fullWidth variant="primary" size="lg" loading={loading}>
                 Sign in
               </Button>
-
-              <p className="pt-4 text-center text-sm text-text-muted">
-                Don&apos;t have an account?{' '}
-                <Link href="/register" className="font-semibold text-brand no-underline hover:underline">
-                  Sign up
-                </Link>
-              </p>
             </form>
           )}
         </div>

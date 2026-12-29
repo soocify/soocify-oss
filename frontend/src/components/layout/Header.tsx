@@ -107,24 +107,15 @@ export default function Header() {
                 Go to dashboard
               </button>
             ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={() => router.push('/login')}
-                  className="px-3 py-2 font-medium hover:opacity-80"
-                >
-                  Sign in
-                </button>
-                <button
-                  type="button"
-                  onClick={() => router.push('/register')}
-                  className={`rounded-lg px-4 py-2 font-medium transition-colors ${
-                    onHero ? 'bg-white text-brand hover:bg-white/90' : 'bg-brand text-white hover:bg-brand-hover'
-                  }`}
-                >
-                  Get started
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={() => router.push('/login')}
+                className={`rounded-lg px-4 py-2 font-medium transition-colors ${
+                  onHero ? 'bg-white text-brand hover:bg-white/90' : 'bg-brand text-white hover:bg-brand-hover'
+                }`}
+              >
+                Sign in
+              </button>
             )}
           </div>
 
@@ -188,28 +179,16 @@ export default function Header() {
                   Go to dashboard
                 </button>
               ) : (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      router.push('/login');
-                      handleToggleMobileMenu();
-                    }}
-                    className="mb-3 w-full rounded-lg border border-border px-4 py-2 font-medium"
-                  >
-                    Sign in
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      router.push('/register');
-                      handleToggleMobileMenu();
-                    }}
-                    className="w-full rounded-lg bg-brand px-4 py-2 font-medium text-white"
-                  >
-                    Get started
-                  </button>
-                </>
+                <button
+                  type="button"
+                  onClick={() => {
+                    router.push('/login');
+                    handleToggleMobileMenu();
+                  }}
+                  className="w-full rounded-lg bg-brand px-4 py-2 font-medium text-white"
+                >
+                  Sign in
+                </button>
               )}
             </div>
           </aside>
