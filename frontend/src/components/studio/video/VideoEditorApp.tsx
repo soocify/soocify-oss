@@ -406,31 +406,32 @@ export function VideoEditorApp({ initial, addUrl }: { initial: Project; addUrl?:
   };
 
   return (
-    <div className="fixed inset-0 z-[45] flex flex-col bg-[var(--surface-sunken,#0d0e11)] text-text">
+    <div className="fixed inset-0 z-[45] overflow-x-auto bg-[var(--surface-sunken,#0d0e11)] text-text">
+      <div className="flex h-full min-w-[1280px] flex-col">
       {/* Header */}
       <header className="flex h-12 shrink-0 items-center gap-3 border-b border-border bg-surface px-3">
-        <Link href="/media?tab=video" className="flex h-8 items-center gap-1 rounded-md px-2 text-[13px] text-muted hover:bg-surface-muted hover:text-text">
+        <Link href="/media?tab=video" className="flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 text-[13px] text-muted hover:bg-surface-muted hover:text-text">
           ← Media
         </Link>
-        <div className="h-5 w-px bg-border" />
+        <div className="h-5 w-px shrink-0 bg-border" />
         <input
           value={project.name}
           onChange={(e) => update((p) => ({ ...p, name: e.target.value }), { history: false })}
           onBlur={projectApi.commit}
           aria-label="Project name"
-          className="h-8 w-56 rounded-md border border-transparent bg-transparent px-2 text-[14px] font-semibold text-text hover:border-border focus:border-brand focus:outline-none"
+          className="h-8 w-56 shrink-0 rounded-md border border-transparent bg-transparent px-2 text-[14px] font-semibold text-text hover:border-border focus:border-brand focus:outline-none"
         />
-        <span className="text-[11px] text-muted">{projectApi.saved === 'saving' ? 'Saving…' : '✓ Saved'}</span>
+        <span className="shrink-0 whitespace-nowrap text-[11px] text-muted">{projectApi.saved === 'saving' ? 'Saving…' : '✓ Saved'}</span>
         <div className="mx-auto" />
         <button
           type="button"
           title={hint('shortcuts', 'Keyboard shortcuts')}
           onClick={() => setShortcutsOpen(true)}
-          className="h-8 rounded-md px-2 text-[12px] text-muted hover:bg-surface-muted hover:text-text"
+          className="h-8 shrink-0 whitespace-nowrap rounded-md px-2 text-[12px] text-muted hover:bg-surface-muted hover:text-text"
         >
           Shortcuts
         </button>
-        <span className="hidden text-[12px] text-muted md:block">
+        <span className="shrink-0 whitespace-nowrap text-[12px] text-muted">
           {project.width}×{project.height} · {project.fps} fps
         </span>
         <Button variant="primary" onClick={() => setExportOpen(true)} disabled={!duration}>
@@ -475,8 +476,8 @@ export function VideoEditorApp({ initial, addUrl }: { initial: Project; addUrl?:
         </aside>
 
         {/* Preview */}
-        <main className="flex min-w-0 flex-1 flex-col">
-          <div className="flex min-h-0 flex-1 items-center justify-center p-4">
+        <main className="flex min-w-[520px] flex-1 flex-col overflow-hidden">
+          <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden p-4">
             {project.clips.length ? (
               <Preview
                 project={project}
@@ -525,7 +526,7 @@ export function VideoEditorApp({ initial, addUrl }: { initial: Project; addUrl?:
             {playing && rate !== 1 && (
               <span className="rounded bg-brand/20 px-1.5 font-mono text-[11px] text-text">{rate > 0 ? `${rate}×` : `◀ ${-rate}×`}</span>
             )}
-            <span className="ml-2 font-mono text-[12px] text-muted">
+            <span className="ml-2 shrink-0 whitespace-nowrap font-mono text-[12px] text-muted">
               <span className="text-text">{formatTC(time, project.fps)}</span> / {formatTC(duration, project.fps)}
             </span>
             <div className="ml-auto">
@@ -701,6 +702,7 @@ export function VideoEditorApp({ initial, addUrl }: { initial: Project; addUrl?:
 
       <ExportDialog open={exportOpen} onClose={() => setExportOpen(false)} project={project} />
       <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+      </div>
     </div>
   );
 }
@@ -751,7 +753,7 @@ function ToolBtn({
       )}
     >
       <span aria-hidden>{icon}</span>
-      <span className="hidden xl:inline">{text}</span>
+      <span className="whitespace-nowrap">{text}</span>
     </button>
   );
 }

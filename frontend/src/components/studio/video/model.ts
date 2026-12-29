@@ -371,10 +371,22 @@ export const formatTC = (t: number, fps = 30) => {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}:${String(f).padStart(2, '0')}`;
 };
 
-/* ---------- Persistence (this browser) ---------- */
+/* ---------- Persistence (this browser, scoped per workspace) ---------- */
 
-const INDEX_KEY = 'soocify.videoProjects.v1';
-const projectKey = (id: string) => `soocify.videoProject.${id}`;
+function workspaceScope(): string {
+  try {
+    if (typeof window === 'undefined') return 'default';
+    const raw = localStorage.getItem('user');
+    if (!raw) return 'default';
+    const parsed = JSON.parse(raw) as { organizationId?: string; organization?: { id?: string } };
+    return parsed.organizationId || parsed.organization?.id || 'default';
+  } catch {
+    return 'default';
+  }
+}
+
+const indexKey = () => `soocify.videoProjects.v2.${workspaceScope()}`;
+const projectKey = (id: string) => `soocify.videoProject.${workspaceScope()}.${id}`;
 
 export interface ProjectSummary {
   id: string;
@@ -388,7 +400,7 @@ export interface ProjectSummary {
 
 export function listProjects(): ProjectSummary[] {
   try {
-    return (JSON.parse(localStorage.getItem(INDEX_KEY) || '[]') as ProjectSummary[]).sort((a, b) => b.updatedAt - a.updatedAt);
+    return (JSON.parse(localStorage.getItem(indexKey()) || '[]') as ProjectSummary[]).sort((a, b) => b.updatedAt - a.updatedAt);
   } catch {
     return [];
   }
@@ -409,10 +421,10 @@ export function saveProject(p: Project) {
   localStorage.setItem(projectKey(p.id), JSON.stringify(p));
   const list = listProjects().filter((s) => s.id !== p.id);
   list.unshift({ id: p.id, name: p.name, width: p.width, height: p.height, updatedAt: p.updatedAt, duration: projectDuration(p), thumb });
-  localStorage.setItem(INDEX_KEY, JSON.stringify(list.slice(0, 50)));
+  localStorage.setItem(indexKey(), JSON.stringify(list.slice(0, 50)));
 }
 
 export function deleteProject(id: string) {
   localStorage.removeItem(projectKey(id));
-  localStorage.setItem(INDEX_KEY, JSON.stringify(listProjects().filter((s) => s.id !== id)));
+  localStorage.setItem(indexKey(), JSON.stringify(listProjects().filter((s) => s.id !== id)));
 }
