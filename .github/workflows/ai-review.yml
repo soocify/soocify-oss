@@ -2,7 +2,7 @@
 #
 # Setup: add a `GEMINI_API_KEY` repository secret (Settings -> Secrets and
 # variables -> Actions). Optionally set a repository variable
-# `GEMINI_REVIEW_MODEL` (defaults to `gemini-2.5-flash`).
+# `GEMINI_REVIEW_MODEL` (defaults to `gemini-3.5-flash-lite`).
 #
 # Runs on `pull_request` (no `pull_request_target` policy required). For PRs
 # from external forks, GitHub hides repository secrets on `pull_request`, so
@@ -54,7 +54,7 @@ jobs:
         shell: bash
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_MODEL: ${{ vars.GEMINI_REVIEW_MODEL || 'gemini-2.5-flash' }}
+          GEMINI_MODEL: ${{ vars.GEMINI_REVIEW_MODEL || 'gemini-3.5-flash-lite' }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
@@ -81,7 +81,7 @@ jobs:
           const fs = require('node:fs');
 
           const apiKey = process.env.GEMINI_API_KEY;
-          const model = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
+          const model = (process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim();
           const ghToken = process.env.GH_TOKEN;
           const repo = process.env.REPO;
           const prNumber = process.env.PR_NUMBER;
