@@ -31,7 +31,7 @@ uuid = { version = "1", features = ["v4", "serde"] }
 chrono = { version = "0.4", features = ["serde"] }
 
 # Auth & crypto
-jsonwebtoken = "9"
+jsonwebtoken = "12"
 bcrypt = "0.17"
 rand = "0.9"
 hex = "0.4"
