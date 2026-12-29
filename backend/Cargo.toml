@@ -19,7 +19,7 @@ tower = { version = "0.5", features = ["util"] }
 tower-http = { version = "0.6", features = ["cors", "trace", "limit", "set-header", "compression-gzip"] }
 
 # Socket.IO v4 wire-compatible realtime server (drop-in for socket.io-client)
-socketioxide = "0.17"
+socketioxide = "0.18"
 
 # Database (PostgreSQL)
 sqlx = { version = "0.8", features = ["runtime-tokio-rustls", "postgres", "uuid", "chrono", "json", "migrate", "ipnetwork"] }
