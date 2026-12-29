@@ -51,7 +51,7 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "mul
 urlencoding = "2"
 
 # OpenAPI 3.1 schema (/api/docs & /api/docs/openapi.json)
-utoipa = { version = "5", features = ["axum_extras", "chrono", "uuid"] }
+utoipa = { version = "6", features = ["axum_extras", "chrono", "uuid"] }
 
 # Config, logging & errors
 dotenvy = "0.15"
