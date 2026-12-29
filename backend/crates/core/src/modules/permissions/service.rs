@@ -140,14 +140,7 @@ pub async fn check_permission(
 }
 
 pub fn enum_roles() -> Vec<&'static str> {
-    vec![
-        "super_admin",
-        "admin",
-        "manager",
-        "content_creator",
-        "viewer",
-        "client",
-    ]
+    vec!["admin", "manager", "content_creator", "viewer", "client"]
 }
 
 pub async fn list_roles(db: &PgPool, org_id: Uuid) -> AppResult<Vec<RoleView>> {

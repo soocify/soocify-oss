@@ -1044,29 +1044,7 @@ async fn seed_role_permissions(db: &PgPool) -> anyhow::Result<()> {
             .await?;
 
     let grants: &[(&str, &[&str])] = &[
-        ("super_admin", &["*:*"]),
-        (
-            "admin",
-            &[
-                "dashboard:view",
-                "posts:*",
-                "categories:*",
-                "inbox:*",
-                "social_accounts:*",
-                "clients:*",
-                "analytics:*",
-                "competitors:*",
-                "team:*",
-                "billing:*",
-                "settings:*",
-                "approvals:*",
-                "calendar:*",
-                "campaigns:*",
-                "users:*",
-                "roles:*",
-                "permissions:*",
-            ],
-        ),
+        ("admin", &["*:*"]),
         (
             "manager",
             &[
