@@ -1732,7 +1732,7 @@ class ApiService implements Pick<AxiosInstance, 'get' | 'post' | 'put' | 'delete
     mode?: 'personal' | 'community',
     handle?: string,
   ) {
-    return this.api.get(`/social-accounts/${platform}/oauth-url`, {
+    return this.api.get(`/social-accounts/${platform}/auth-url`, {
       params: {
         organizationId,
         clientId,

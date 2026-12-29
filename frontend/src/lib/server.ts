@@ -14,6 +14,8 @@ export interface ServerEndpoints {
 }
 
 const DEFAULT_API_URL = 'http://localhost:3001/api/v1';
+const CLOUD_API_URL = 'https://api.soocify.com/api/v1';
+const CLOUD_ORIGIN = 'https://api.soocify.com';
 const STORAGE_KEY = 'soocify.activeServer';
 
 let activeOverride: ServerEndpoints | null = null;
@@ -27,6 +29,15 @@ function originOf(url: string, fallback: string): string {
 }
 
 function buildTimeServer(): ServerEndpoints {
+  // In the installed desktop/mobile app, always default to Soocify Cloud
+  // (https://api.soocify.com) unless the user switched servers from the menu.
+  if (isNativeApp()) {
+    return {
+      apiUrl: CLOUD_API_URL,
+      socketUrl: CLOUD_ORIGIN,
+      origin: CLOUD_ORIGIN,
+    };
+  }
   const apiUrl = (process.env.NEXT_PUBLIC_API_URL || DEFAULT_API_URL).replace(/\/+$/, '');
   const fallbackOrigin = originOf(apiUrl, 'http://localhost:3001');
   const socketUrl = (process.env.NEXT_PUBLIC_SOCKET_URL || fallbackOrigin).replace(/\/+$/, '');

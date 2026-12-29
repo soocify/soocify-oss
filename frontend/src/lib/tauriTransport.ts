@@ -64,11 +64,13 @@ export function createAppTransportAdapter(fallback: AxiosAdapter): AxiosAdapter 
     const headers: Record<string, string> = {};
     if (config.headers) {
       for (const [k, v] of Object.entries(config.headers)) {
-        if (typeof v === 'string' && k.toLowerCase() !== 'authorization') {
+        if (typeof v === 'string') {
           headers[k] = v;
         }
       }
     }
+    // Always request token-mode responses in the native app (no browser cookies).
+    headers['x-auth-mode'] = 'token';
 
     let body: unknown = undefined;
     if (config.data !== undefined && config.data !== null) {
