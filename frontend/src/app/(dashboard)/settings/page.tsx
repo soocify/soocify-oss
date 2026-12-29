@@ -239,14 +239,6 @@ export default function SettingsPage() {
     autoSyncTimes: [] as string[],
   });
 
-  /** The plan's daily refresh ceiling, and how much of today is already spent. */
-  const [syncQuota, setSyncQuota] = useState<{
-    max: number;
-    used: number;
-    remaining: number;
-    unlimited: boolean;
-  } | null>(null);
-
   // Notification settings
   const [notificationSettings, setNotificationSettings] = useState({
     emailNotifications: true,
@@ -414,12 +406,6 @@ export default function SettingsPage() {
         autoSyncTimes: response.data.autoSyncTimes || [],
       });
 
-      // Best effort: the schedule editor still works without it, it just cannot
-      // say what the ceiling is.
-      api
-        .getSyncQuota()
-        .then((quota) => setSyncQuota(quota.data ?? null))
-        .catch(() => setSyncQuota(null));
       // Organizations that never saved settings come back with {}; the backend
       // defaults are mirrored here so the form shows what is actually in force.
       const approval = response.data.settings?.approval || {};
@@ -1283,14 +1269,6 @@ export default function SettingsPage() {
                 <p className="mt-1 text-sm text-text-muted">
                   Import posts and follower figures from your channels on a schedule, read in this
                   organisation&apos;s timezone.
-                  {syncQuota && !syncQuota.unlimited && (
-                    <>
-                      {' '}
-                      Your plan allows {syncQuota.max} refresh
-                      {syncQuota.max === 1 ? '' : 'es'} a day — {syncQuota.used} used today. The
-                      manual Sync button draws on the same allowance.
-                    </>
-                  )}
                 </p>
 
                 <label className="mt-3 flex items-center gap-2 text-sm text-text">
@@ -1346,39 +1324,19 @@ export default function SettingsPage() {
                       </div>
                     ))}
 
-                    {(() => {
-                      const atCeiling =
-                        Boolean(syncQuota) &&
-                        !syncQuota!.unlimited &&
-                        orgSettings.autoSyncTimes.length >= syncQuota!.max;
-
-                      return (
-                        <div>
-                          <Button
-                            variant="secondary"
-                            disabled={atCeiling}
-                            title={
-                              atCeiling
-                                ? 'Your plan does not allow more refreshes a day — upgrade to schedule another.'
-                                : undefined
-                            }
-                            onClick={() =>
-                              setOrgSettings({
-                                ...orgSettings,
-                                autoSyncTimes: [...orgSettings.autoSyncTimes, '02:00'],
-                              })
-                            }
-                          >
-                            Add a time
-                          </Button>
-                          {atCeiling && (
-                            <p className="mt-2 text-xs text-text-muted">
-                              That is every refresh your plan includes. Upgrade to schedule more.
-                            </p>
-                          )}
-                        </div>
-                      );
-                    })()}
+                    <div>
+                      <Button
+                        variant="secondary"
+                        onClick={() =>
+                          setOrgSettings({
+                            ...orgSettings,
+                            autoSyncTimes: [...orgSettings.autoSyncTimes, '02:00'],
+                          })
+                        }
+                      >
+                        Add a time
+                      </Button>
+                    </div>
                   </div>
                 )}
               </div>

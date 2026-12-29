@@ -140,20 +140,6 @@ export default function AnalyticsPage() {
   // the button was live and failed with a 403 after the click.
   const canExport = !planKnown || planLimits.hasAdvancedAnalytics !== false;
 
-  /**
-   * What is left of today's refresh allowance.
-   *
-   * The scheduled runs and these buttons draw on the same allowance, so this is
-   * read rather than assumed: without it the button stayed live and answered
-   * 403 once the schedule had already used today's run.
-   */
-  const [syncQuota, setSyncQuota] = useState<{
-    max: number;
-    used: number;
-    remaining: number;
-    unlimited: boolean;
-  } | null>(null);
-  const syncExhausted = Boolean(syncQuota) && !syncQuota!.unlimited && syncQuota!.remaining <= 0;
   const [analyticsData, setAnalyticsData] = useState<AnalyticsData | null>(null);
   // True on every fetch, not only the first: switching channel used to leave the
   // previous channel's numbers on screen, with no sign anything was happening.
@@ -285,13 +271,6 @@ export default function AnalyticsPage() {
       if (!quiet) setAnalyticsLoading(true);
       const response = await api.getAnalytics(params);
       setAnalyticsData(response.data);
-
-      // Best effort: the page still works without it, the buttons just cannot
-      // say why they are unavailable.
-      api
-        .getSyncQuota()
-        .then((quota) => setSyncQuota(quota.data ?? null))
-        .catch(() => setSyncQuota(null));
     } catch (err: any) {
       console.error('Error loading analytics:', err);
       setError(err.response?.data?.message || 'Failed to load analytics');
@@ -576,11 +555,7 @@ export default function AnalyticsPage() {
   );
 
   const canRefresh = selectedClient && socialAccounts.length > 0;
-  const refreshTitle = syncExhausted
-    ? 'Your plan’s refreshes for today have been used. Upgrade to refresh more often.'
-    : syncQuota && !syncQuota.unlimited
-      ? `${syncQuota.remaining} of ${syncQuota.max} refresh${syncQuota.max === 1 ? '' : 'es'} left today`
-      : 'Fetch the latest numbers from every channel';
+  const refreshTitle = 'Fetch the latest numbers from every channel';
 
   return (
     <>
@@ -647,7 +622,6 @@ export default function AnalyticsPage() {
                   icon={<SyncIcon fontSize="small" />}
                   onClick={handleSyncAllAccounts}
                   loading={!!syncingAccount}
-                  disabled={syncExhausted}
                 >
                   Refresh data
                 </Button>
@@ -868,14 +842,6 @@ export default function AnalyticsPage() {
                 <h2 className="text-[15px] font-semibold text-text">Data sources</h2>
                 <p className="mt-0.5 text-xs text-text-muted">
                   Numbers update automatically every night. Refresh a channel to fetch them now.
-                  {syncQuota && !syncQuota.unlimited && (
-                    <>
-                      {' '}
-                      {syncQuota.remaining > 0
-                        ? `${syncQuota.remaining} of ${syncQuota.max} refresh${syncQuota.max === 1 ? '' : 'es'} left today.`
-                        : 'Today’s refreshes are used; they reset at midnight.'}
-                    </>
-                  )}
                 </p>
               </div>
               <Select
@@ -927,15 +893,13 @@ export default function AnalyticsPage() {
                       title={
                         overLimit
                           ? 'Not covered by your plan; upgrade to refresh this channel'
-                          : syncExhausted
-                            ? 'Your plan’s refreshes for today have been used'
-                            : `Refresh ${account.accountName}`
+                          : `Refresh ${account.accountName}`
                       }
                     >
                       <IconButton
                         label={`Refresh ${account.accountName}`}
                         onClick={() => handleSyncPosts(account.id)}
-                        disabled={!!syncingAccount || overLimit || syncExhausted}
+                        disabled={!!syncingAccount || overLimit}
                         className={syncingAccount === account.id ? 'animate-spin' : undefined}
                       >
                         <RefreshIcon fontSize="small" />
