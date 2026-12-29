@@ -109,6 +109,9 @@ async function syncFailedRequests() {
 
 // Message handler for manual cache clearing
 self.addEventListener('message', (event) => {
+  if (event.origin && event.origin !== self.location.origin) {
+    return;
+  }
   if (event.data && event.data.type === 'CLEAR_CACHE') {
     event.waitUntil(
       caches.keys().then((cacheNames) => {

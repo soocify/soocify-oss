@@ -90,10 +90,17 @@ export function sanitizeHtml(dirty: string): string {
     return doc.body.innerHTML;
   }
 
-  // Server-side fallback: strip executable tags, event handlers, and javascript:/data: URLs.
-  return dirty
-    .replace(/<(script|style|iframe|object|embed|svg|math|form|base|meta|link)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
-    .replace(/<(script|style|iframe|object|embed|svg|math|form|base|meta|link)\b[^>]*\/?>/gi, '')
-    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/\s(href|src|action)\s*=\s*(["'])\s*(?:javascript|vbscript|data):[^"']*\2/gi, '');
+  // Server-side fallback: iteratively strip executable tags, event handlers, and
+  // javascript:/vbscript:/data: URLs until fixed point so nested payloads cannot survive.
+  let out = dirty;
+  let prev = '';
+  while (out !== prev) {
+    prev = out;
+    out = out
+      .replace(/<(script|style|iframe|object|embed|svg|math|form|base|meta|link)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
+      .replace(/<\/?(script|style|iframe|object|embed|svg|math|form|base|meta|link)\b[^>]*\/?>/gi, '')
+      .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+      .replace(/\s(href|src|action)\s*=\s*(["'])\s*(?:javascript|vbscript|data):[^"']*\2/gi, '');
+  }
+  return out;
 }

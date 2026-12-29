@@ -105,3 +105,28 @@ export function safeEmbedUrl(rawUrl: string | null | undefined): string | undefi
     return undefined;
   }
 }
+
+/**
+ * Validate an image `src` URL: allows http(s):, blob:, relative `/` paths, and
+ * raster `data:image/*` URIs (blocks `javascript:`, `data:text/html`, and inline SVG).
+ */
+export function safeImageUrl(rawUrl: string | null | undefined): string | undefined {
+  if (!rawUrl || typeof rawUrl !== 'string') return undefined;
+  const trimmed = rawUrl.trim();
+  if (!trimmed || /[\x00-\x1f\x7f]/.test(trimmed)) return undefined;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+    return trimmed;
+  }
+  if (/^data:image\/(?:png|jpeg|jpg|gif|webp|avif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:' || parsed.protocol === 'blob:') {
+      return parsed.toString();
+    }
+    return undefined;
+  } catch {
+    return undefined;
+  }
+}

@@ -52,4 +52,8 @@ describe('sanitizeHtml (SSR / Node path)', () => {
     const safeLink = '<a href="https://soocify.com">Soocify</a>';
     assert.equal(sanitizeHtml(safeLink), safeLink);
   });
+
+  it('strips nested multi-character script payloads', () => {
+    assert.equal(sanitizeHtml('<scr<script>ipt>alert(1)</scr</script>ipt>'), '');
+  });
 });

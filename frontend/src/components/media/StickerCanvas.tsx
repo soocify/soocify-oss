@@ -2,6 +2,7 @@
 
 import React, { useRef } from 'react';
 import { StickerLayer } from './overlays';
+import { safeImageUrl } from '@/utils/safeUrl';
 
 interface StickerCanvasProps {
   stickers: StickerLayer[];
@@ -95,12 +96,14 @@ export default function StickerCanvas({
               outlineOffset: 2,
             }}
           >
-            <img
-              src={sticker.url}
-              alt=""
-              draggable={false}
-              className="pointer-events-none block w-full"
-            />
+            {safeImageUrl(sticker.url) && (
+              <img
+                src={safeImageUrl(sticker.url)}
+                alt=""
+                draggable={false}
+                className="pointer-events-none block w-full"
+              />
+            )}
 
             {selectedId === sticker.id && (
               <div

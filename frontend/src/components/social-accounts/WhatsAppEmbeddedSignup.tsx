@@ -83,13 +83,13 @@ export function WhatsAppEmbeddedSignup({ clientId, onConnected }: { clientId?: s
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
-      let origin = '';
-      try {
-        origin = new URL(event.origin).hostname;
-      } catch {
+      if (
+        event.origin !== 'https://www.facebook.com' &&
+        event.origin !== 'https://web.facebook.com' &&
+        event.origin !== 'https://facebook.com'
+      ) {
         return;
       }
-      if (origin !== 'facebook.com' && !origin.endsWith('.facebook.com')) return;
       let data: any;
       try {
         data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
