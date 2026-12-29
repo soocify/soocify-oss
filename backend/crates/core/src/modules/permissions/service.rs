@@ -23,7 +23,7 @@ pub async fn get_effective_permissions(
     role: &str,
     role_id: Option<Uuid>,
 ) -> Result<Vec<PermissionView>, AppError> {
-    if role == "super_admin" {
+    if role == "super_admin" || role == "admin" {
         return repo::list_active_permissions(db).await;
     }
 

@@ -301,7 +301,7 @@ pub async fn has_permission(
     resource: &str,
     action: &str,
 ) -> Result<bool, AppError> {
-    if role == "super_admin" {
+    if role == "super_admin" || role == "admin" {
         return Ok(true);
     }
 
