@@ -591,3 +591,38 @@ async fn removed_white_label_routes_return_404() {
         );
     }
 }
+
+#[tokio::test]
+async fn well_known_soocify_discovery_and_api_version_header() {
+    let app = build_offline_router(common::test_config());
+
+    let resp = app
+        .oneshot(
+            Request::builder()
+                .uri("/.well-known/soocify")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert_eq!(
+        resp.headers()
+            .get("x-soocify-api-version")
+            .and_then(|v| v.to_str().ok()),
+        Some("1")
+    );
+    let cache_control = resp
+        .headers()
+        .get(header::CACHE_CONTROL)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    assert!(cache_control.contains("max-age="));
+
+    let body = common::response_json(resp).await;
+    assert_eq!(body["api_version"], 1);
+    assert_eq!(body["edition"], "self-hosted");
+    assert_eq!(body["auth"]["password"], true);
+    assert!(body["api_url"].as_str().unwrap_or("").ends_with("/api/v1"));
+    assert!(body["features"].as_array().is_some_and(|f| !f.is_empty()));
+}

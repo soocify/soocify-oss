@@ -1,5 +1,7 @@
 'use client';
 
+import { getApiUrl } from '@/lib/server';
+
 
 // frontend/src/app/social-accounts/page.tsx
 import React, { useState, useEffect, useMemo } from 'react';
@@ -616,7 +618,7 @@ export default function SocialAccountsPage() {
     try {
       console.log('Syncing account:', account);
 
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'https://dev.soocify.com/api/v1';
+      const apiUrl = getApiUrl();
       const token = localStorage.getItem('socify_access_token');
 
       const response = await fetch(`${apiUrl}/social-accounts/${account.id}/sync`, {
@@ -658,7 +660,7 @@ export default function SocialAccountsPage() {
     try {
       console.log('Syncing all accounts for organization...');
 
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'https://dev.soocify.com/api/v1';
+      const apiUrl = getApiUrl();
       const token = localStorage.getItem('socify_access_token');
 
       const response = await fetch(`${apiUrl}/social-accounts/sync/organization`, {
@@ -720,7 +722,7 @@ export default function SocialAccountsPage() {
 
     setConnectingPage(true);
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'https://dev.soocify.com/api/v1';
+      const apiUrl = getApiUrl();
       const token = localStorage.getItem('socify_access_token');
 
       console.log('[Frontend] Sending request to connect page:', selectedPage.name);
