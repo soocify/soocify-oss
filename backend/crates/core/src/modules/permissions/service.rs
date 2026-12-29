@@ -100,7 +100,7 @@ pub async fn get_sidebar_for_user(
         }
         let permitted = match &item.required_permission {
             None => true,
-            Some(_) if role == "super_admin" => true,
+            Some(_) if role == "super_admin" || role == "admin" => true,
             Some(req) => perm_keys.contains(req),
         };
         if !permitted {
