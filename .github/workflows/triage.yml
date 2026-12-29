@@ -1,11 +1,11 @@
 # Labels pull requests by area and welcomes first-time contributors.
 #
-# pull_request_target so it can label PRs from forks. It never checks out or runs
-# the PR's code: it only reads the list of changed files and posts a comment.
+# Uses `pull_request` (no `pull_request_target` policy required). Skips fork
+# PRs where GITHUB_TOKEN is read-only so they do not fail with 403.
 name: Triage
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
 
 permissions:
@@ -15,6 +15,7 @@ permissions:
 jobs:
   label:
     name: Label by area
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/labeler@v5
@@ -23,7 +24,7 @@ jobs:
 
   welcome:
     name: Welcome first-time contributors
-    if: github.event.action == 'opened' && contains(fromJSON('["FIRST_TIME_CONTRIBUTOR","FIRST_TIMER","NONE"]'), github.event.pull_request.author_association)
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.action == 'opened' && contains(fromJSON('["FIRST_TIME_CONTRIBUTOR","FIRST_TIMER","NONE"]'), github.event.pull_request.author_association)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/github-script@v7
