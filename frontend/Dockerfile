@@ -6,13 +6,13 @@
 # roughly ten times the size for the same running app.
 
 # ---- deps -------------------------------------------------------------------
-FROM node:22.14.0-slim AS deps
+FROM node:22.24.0-slim AS deps
 WORKDIR /app
 COPY package.json yarn.lock ./
 RUN yarn install --frozen-lockfile
 
 # ---- build ------------------------------------------------------------------
-FROM node:22.14.0-slim AS builder
+FROM node:22.24.0-slim AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
@@ -33,7 +33,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN yarn build
 
 # ---- runtime ----------------------------------------------------------------
-FROM node:22.14.0-slim AS runner
+FROM node:22.24.0-slim AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
