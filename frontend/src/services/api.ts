@@ -5,6 +5,7 @@ import { requestDeduplicator } from '@/utils/requestDeduplicator';
 import { toast } from '@/utils/toast';
 import { LIVE_KEYS, cachedResponse } from '@/lib/liveQueries';
 import { getApiUrl } from '@/lib/server';
+import { createAppTransportAdapter } from '@/lib/tauriTransport';
 
 // API Response type from backend
 interface ApiResponse<T = any> {
@@ -49,6 +50,8 @@ class ApiService implements Pick<AxiosInstance, 'get' | 'post' | 'put' | 'delete
         'Content-Type': 'application/json',
       },
     });
+    const defaultAdapter = axios.getAdapter(this.api.defaults.adapter);
+    this.api.defaults.adapter = createAppTransportAdapter(defaultAdapter);
 
     // Initialize HTTP methods after api is created
     this.get = this.api.get.bind(this.api);
