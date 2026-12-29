@@ -39,60 +39,192 @@ lacks returns an error that names the missing scope, and nothing happens.
 
 Revoke a key at any time on the same page. Revoked keys stop working immediately.
 
-## 2. Connect your assistant
+## 2. Connect your AI provider or assistant
 
-### Claude Code
+Replace `http://localhost:3001/api/v1/mcp` with your public HTTPS URL (for example `https://api.yourdomain.com/api/v1/mcp`) when connecting cloud-hosted assistants.
 
+### Anthropic Claude
+
+#### Claude Code CLI
 ```bash
 claude mcp add --transport http soocify http://localhost:3001/api/v1/mcp \
-  --header "Authorization: Bearer sk_..."
+  --header "Authorization: Bearer YOUR_SOOCIFY_API_KEY"
 ```
 
-### Claude Desktop, Cursor, Windsurf, and other JSON-configured clients
-
-```json
-{
-  "mcpServers": {
-    "soocify": {
-      "type": "http",
-      "url": "http://localhost:3001/api/v1/mcp",
-      "headers": { "Authorization": "Bearer sk_..." }
-    }
-  }
-}
-```
-
-Clients that only speak stdio can use a bridge such as
-[`mcp-remote`](https://www.npmjs.com/package/mcp-remote):
+#### Claude Desktop (`claude_desktop_config.json`)
+- macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
+- Windows: `%APPDATA%\Claude\claude_desktop_config.json`
 
 ```json
 {
   "mcpServers": {
     "soocify": {
       "command": "npx",
-      "args": ["-y", "mcp-remote", "http://localhost:3001/api/v1/mcp",
-               "--header", "Authorization: Bearer ${SOOCIFY_KEY}"],
-      "env": { "SOOCIFY_KEY": "sk_..." }
+      "args": [
+        "-y",
+        "mcp-remote",
+        "http://localhost:3001/api/v1/mcp",
+        "--header",
+        "Authorization: Bearer ${SOOCIFY_KEY}"
+      ],
+      "env": { "SOOCIFY_KEY": "YOUR_SOOCIFY_API_KEY" }
     }
   }
 }
 ```
 
-### Claude.ai, ChatGPT and other browser-based connectors (OAuth)
+#### Claude.ai (Web / Mobile — OAuth 2.1)
+1. Open **Settings → Connectors → Add custom connector**.
+2. Paste `https://api.yourdomain.com/api/v1/mcp` (requires public HTTPS).
+3. Claude discovers `<API_URL>/.well-known/oauth-protected-resource`, registers dynamically, and opens Soocify's `/oauth/authorize` consent screen where you choose a workspace.
 
-Add a custom connector with the endpoint URL and no key. The client discovers the
-OAuth server at `<API_URL>/.well-known/oauth-protected-resource` and registers itself.
-It then sends you to Soocify's consent page (`/oauth/authorize`), where you pick the
-workspace. A key named after the client is created for that connection and listed
-under **Developer**, where you can revoke it.
+#### Anthropic Messages API (programmatic)
+```bash
+curl https://api.anthropic.com/v1/messages \
+  -H "x-api-key: $ANTHROPIC_API_KEY" \
+  -H "anthropic-version: 2023-06-01" \
+  -H "anthropic-beta: mcp-client-2025-04-04" \
+  -H "content-type: application/json" \
+  -d '{
+    "model": "claude-3-5-sonnet-latest",
+    "max_tokens": 1024,
+    "mcp_servers": [{
+      "type": "url",
+      "url": "https://api.yourdomain.com/api/v1/mcp",
+      "name": "soocify",
+      "authorization_token": "YOUR_SOOCIFY_API_KEY"
+    }],
+    "messages": [{"role": "user", "content": "List my scheduled posts for this week."}]
+  }'
+```
 
-Browser-based connectors need your API to be reachable over **HTTPS** from the
-internet.
+---
 
-### Plain HTTP (any language)
+### OpenAI / ChatGPT
+
+#### ChatGPT (Custom Connector — OAuth 2.1)
+1. In ChatGPT, go to **Settings → Connectors → Create** (Developer Mode / Pro / Team / Enterprise).
+2. Enter your public HTTPS endpoint `https://api.yourdomain.com/api/v1/mcp` and select **OAuth**.
+3. Sign in on Soocify's `/oauth/authorize` consent screen and approve access.
+
+#### OpenAI Responses API (programmatic)
+```bash
+curl https://api.openai.com/v1/responses \
+  -H "Authorization: Bearer $OPENAI_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "gpt-4o",
+    "tools": [{
+      "type": "mcp",
+      "server_label": "soocify",
+      "server_url": "https://api.yourdomain.com/api/v1/mcp",
+      "headers": { "Authorization": "Bearer YOUR_SOOCIFY_API_KEY" },
+      "require_approval": "never"
+    }],
+    "input": "Draft three LinkedIn post ideas based on my recent analytics."
+  }'
+```
+
+#### OpenAI Codex CLI (`~/.codex/config.toml`)
+```toml
+[mcp_servers.soocify]
+url = "http://localhost:3001/api/v1/mcp"
+bearer_token_env_var = "SOOCIFY_API_KEY"
+```
+
+---
+
+### Google Gemini & Antigravity
+
+#### Gemini CLI (`~/.gemini/settings.json`)
+```json
+{
+  "mcpServers": {
+    "soocify": {
+      "httpUrl": "http://localhost:3001/api/v1/mcp",
+      "headers": {
+        "Authorization": "Bearer YOUR_SOOCIFY_API_KEY"
+      }
+    }
+  }
+}
+```
+
+#### Antigravity
+Add the same `soocify` entry (`httpUrl` + `Authorization: Bearer ...` header) to your Antigravity MCP server configuration, then ask the agent to list or draft Soocify posts directly.
+
+---
+
+### Cursor, Windsurf, and VS Code (GitHub Copilot)
+
+#### Cursor (`.cursor/mcp.json` or `~/.cursor/mcp.json`)
+```json
+{
+  "mcpServers": {
+    "soocify": {
+      "url": "http://localhost:3001/api/v1/mcp",
+      "headers": {
+        "Authorization": "Bearer YOUR_SOOCIFY_API_KEY"
+      }
+    }
+  }
+}
+```
+
+#### Windsurf (`~/.codeium/windsurf/mcp_config.json`)
+```json
+{
+  "mcpServers": {
+    "soocify": {
+      "serverUrl": "http://localhost:3001/api/v1/mcp",
+      "headers": {
+        "Authorization": "Bearer YOUR_SOOCIFY_API_KEY"
+      }
+    }
+  }
+}
+```
+
+#### VS Code / GitHub Copilot (`.vscode/mcp.json`)
+```json
+{
+  "servers": {
+    "soocify": {
+      "type": "http",
+      "url": "http://localhost:3001/api/v1/mcp",
+      "headers": {
+        "Authorization": "Bearer ${input:soocify-api-key}"
+      }
+    }
+  },
+  "inputs": [
+    {
+      "id": "soocify-api-key",
+      "type": "promptString",
+      "description": "Soocify API key (from Settings -> Developer)",
+      "password": true
+    }
+  ]
+}
+```
+
+---
+
+### Built-in AI Studio & AI Chat (OpenAI, Gemini, Anthropic, Ollama, OpenRouter, Groq)
+
+To power Soocify's **built-in** AI Studio, AI Chat, and Inbox AI features with your own provider key (without restarting the server):
+1. Open **Settings → AI Providers** (`/settings?section=ai-providers`) as a workspace admin.
+2. Paste your **OpenAI**, **Google Gemini**, or **Anthropic** API key and click **Save AI provider settings** (stored encrypted with AES-256-GCM; never shown again).
+3. For **Ollama**, **OpenRouter**, **Groq**, or any OpenAI-compatible proxy, enter its URL in the OpenAI **Base URL** field (for example `http://localhost:11434/v1` for local Ollama or `https://openrouter.ai/api/v1` for OpenRouter) along with the model name.
+
+Environment variables (`OPENAI_API_KEY`, `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`) in `backend/.env` continue to work as automatic fallbacks when no workspace key is saved.
+
+---
+
+### Plain HTTP (any language or custom agent)
 
 ```bash
-KEY=sk_...
+KEY=YOUR_SOOCIFY_API_KEY
 URL=http://localhost:3001/api/v1/mcp
 
 curl -s $URL -H "Authorization: Bearer $KEY" -H 'content-type: application/json' \
@@ -227,6 +359,8 @@ also enforces the workspace's ad spend limits (`get_ad_spend_limits`).
 | Client reports "server does not support SSE" | Use the `http` transport, not `sse` |
 | Browser connector cannot reach the server | The API must be on public HTTPS, and `API_URL` must match it |
 
-Source: `backend/src/modules/mcp/` (`mcp-tools.ts` defines every tool and its input
-schema). The end-to-end tests in `backend/test/e2e/self-hosted.e2e-spec.ts` exercise the
-handshake, tool listing, scope checks and a tool call.
+Source: `backend/crates/core/src/modules/mcp/` defines every tool, scope check, and
+JSON-RPC handler, and `backend/crates/core/src/modules/mcp_oauth/` implements RFC 9728
+discovery and OAuth 2.1 + PKCE dynamic client registration. The live PostgreSQL E2E
+tests in `backend/tests/api_e2e.rs` exercise the handshake, tool listing, scope checks,
+and tool calls.
