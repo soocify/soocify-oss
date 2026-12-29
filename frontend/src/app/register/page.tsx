@@ -117,9 +117,6 @@ export default function RegisterPage() {
   const searchParams = useSearchParams();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
-  const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
-  const [planPrice, setPlanPrice] = useState<number | null>(null);
   const [country, setCountry] = useState('');
   // Pre-filled from the browser: right most of the time, and still editable for
   // anyone signing up while travelling. Drives when a scheduled post or a
@@ -163,20 +160,6 @@ export default function RegisterPage() {
   // asks the API rather than hardcoding company/agency.
   const [accountTypes, setAccountTypes] = useState<SignupAccountType[]>([]);
   const [accountTypesLoading, setAccountTypesLoading] = useState(true);
-  const [availablePlans, setAvailablePlans] = useState<
-    Array<{
-      id: string;
-      name: string;
-      slug: string;
-      description?: string;
-      priceMonthly: number;
-      priceYearly: number;
-      isPopular?: boolean;
-      isCustomPrice?: boolean;
-      displayOrder?: number;
-    }>
-  >([]);
-  const [plansLoading, setPlansLoading] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -194,55 +177,7 @@ export default function RegisterPage() {
     return () => { cancelled = true; };
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      setPlansLoading(true);
-      try {
-        const response = await api.getPublicPricingPlans(accountType || 'company');
-        const list = (response.data?.data || response.data || []) as typeof availablePlans;
-        const sorted = [...list].sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0));
-        if (cancelled) return;
-        setAvailablePlans(sorted);
-
-        // If no plan is selected yet (or the current selection belongs to another type),
-        // preselect the first plan so registration always carries a valid plan.
-        if (sorted.length > 0) {
-          const matched = sorted.find(
-            (p) =>
-              p.slug === selectedPlan ||
-              p.name.toLowerCase() === (selectedPlan || '').toLowerCase(),
-          );
-          const chosen = matched || sorted[0];
-          setSelectedPlan(chosen.slug);
-          setPlanPrice(billingCycle === 'yearly' ? chosen.priceYearly : chosen.priceMonthly);
-        }
-      } catch {
-        if (!cancelled) setAvailablePlans([]);
-      } finally {
-        if (!cancelled) setPlansLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accountType]);
-
   const selectedAccountType = accountTypes.find((type) => type.key === accountType);
-
-  // Email verification. The account is only created once the code is confirmed.
-  const [otpCode, setOtpCode] = useState('');
-  const [otpEmail, setOtpEmail] = useState('');
-  const [verifying, setVerifying] = useState(false);
-  const [resendIn, setResendIn] = useState(0);
-
-  // Countdown for the resend link.
-  useEffect(() => {
-    if (resendIn <= 0) return;
-    const timer = setTimeout(() => setResendIn((n) => n - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [resendIn]);
 
   // A creator has no organization to describe, so that step is not shown to them.
   const isCreator = accountType === 'creator';
@@ -254,15 +189,14 @@ export default function RegisterPage() {
       ? ['type', 'finish']
       : ['type', 'organization', 'finish']
     : isCreator
-      ? ['type', 'personal', 'security', 'verify']
-      : ['type', 'personal', 'organization', 'security', 'verify'];
+      ? ['type', 'personal', 'security']
+      : ['type', 'personal', 'organization', 'security'];
 
   const STEP_LABELS: Record<string, string> = {
     type: 'Account Type',
     personal: 'Personal Info',
     organization: 'Organization',
     security: 'Security',
-    verify: 'Verify Email',
     finish: 'Finish',
   };
 
@@ -271,28 +205,8 @@ export default function RegisterPage() {
 
   useEffect(() => {
     const type = searchParams.get('type');
-    const plan = searchParams.get('plan');
-    const billing = searchParams.get('billing');
-    const price = searchParams.get('price');
-
     if (type) {
       setValue('accountType', type);
-      // Only skip account type selection step if we have a plan selected
-      if (plan) {
-        setActiveStep(1);
-      }
-    }
-
-    if (plan) {
-      setSelectedPlan(plan);
-    }
-
-    if (billing === 'monthly' || billing === 'yearly') {
-      setBillingCycle(billing);
-    }
-
-    if (price) {
-      setPlanPrice(parseFloat(price));
     }
   }, [searchParams, setValue]);
 
@@ -401,21 +315,7 @@ useEffect(() => {
   };
 
   const handleBack = () => {
-    // From the verify step, going back means abandoning a code that was already
-    // sent; returning to Security lets them correct details and request another.
-    if (currentStep === 'verify') {
-      setOtpCode('');
-      goToStep(STEP_IDS.indexOf('security'));
-      return;
-    }
-
-    // If we started at step 1 (from pricing page) and trying to go back from step 1
-    if (selectedPlan && activeStep === 1) {
-      // Go back to pricing page
-      router.push('/#pricing');
-    } else {
-      goToStep(activeStep - 1);
-    }
+    goToStep(activeStep - 1);
   };
 
   /** Use a Google profile for this signup: fills the name and email, skips the password. */
@@ -497,9 +397,6 @@ useEffect(() => {
         organizationName: isCreator ? undefined : data.organizationName,
         organizationSlug: isCreator ? undefined : data.organizationSlug,
         acceptedPrivacyPolicy: data.acceptedPrivacyPolicy,
-        selectedPlan,
-        planPrice,
-        billingCycle,
         country: country || undefined,
         timezone: timezone || undefined,
         referralCode: searchParams.get('ref') || undefined,
@@ -532,90 +429,34 @@ useEffect(() => {
     try {
       // Remove confirmPassword before sending to backend
       const { confirmPassword, ...registerData } = data;
-      // Step one: nothing is created yet — this validates the signup and emails
-      // a code. The account appears only after verifyRegistrationOtp.
-      await api.requestRegistrationOtp({
-        ...registerData,
-        selectedPlan,
-        planPrice,
-        billingCycle,
+      const response = await api.register({
+        accountType: (registerData.accountType === 'agency' ? 'agency' : 'company'),
+        email: registerData.email,
+        password: registerData.password,
+        firstName: registerData.firstName,
+        lastName: registerData.lastName,
+        organizationName: registerData.organizationName || '',
+        organizationSlug: registerData.organizationSlug || '',
+        acceptedPrivacyPolicy: registerData.acceptedPrivacyPolicy,
         country: country || undefined,
         timezone: timezone || undefined,
       });
 
-      setOtpEmail(registerData.email);
-      setResendIn(60);
-      setActiveStep(STEP_IDS.indexOf('verify'));
-      setLoading(false);
-      return;
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Registration failed. Please try again.');
-      setLoading(false);
-      return;
-    }
-  };
-
-  /** Confirm the code; this is the call that creates the account. */
-  const handleVerifyOtp = async () => {
-    if (otpCode.trim().length !== 6) {
-      setError('Enter the 6-digit code from your email.');
-      return;
-    }
-
-    setVerifying(true);
-    setError(null);
-
-    try {
-      const response = await api.verifyRegistrationOtp(otpEmail, otpCode.trim());
-
-      // Handle both camelCase and snake_case token formats from API
-      const { user, organization, landingPage } = response.data;
-      const accessToken = response.data.accessToken || response.data.access_token;
-      const refreshToken = response.data.refreshToken || response.data.refresh_token;
+      const payload = response.data?.data ?? response.data;
+      const { user, landingPage } = payload;
+      const accessToken = payload.accessToken || payload.access_token;
+      const refreshToken = payload.refreshToken || payload.refresh_token;
       saveSession({ accessToken, refreshToken }, user);
-
-      // Straight into the app. This used to send the new account to its own subdomain,
-      // and on localhost carried the tokens in the query string to get the session
-      // there — leaving working credentials in browser history.
-      // A creator signup lands on find-work to fill in their profile, instead
-      // of a dashboard with nothing on it yet.
       window.location.href = landingPage || '/dashboard';
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Could not verify that code. Please try again.');
-    } finally {
-      setVerifying(false);
-    }
-  };
-
-  /** Ask for a fresh code. The backend enforces its own 60s cooldown. */
-  const handleResendOtp = async () => {
-    setError(null);
-    try {
-      const values = getValues();
-      const { confirmPassword, ...registerData } = values;
-      await api.requestRegistrationOtp({
-        ...registerData,
-        selectedPlan,
-        planPrice,
-        billingCycle,
-        country: country || undefined,
-        timezone: timezone || undefined,
-      });
-      setResendIn(60);
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Could not resend the code.');
+      const message = err.response?.data?.message;
+      setError(Array.isArray(message) ? message.join(' ') : message || 'Registration failed. Please try again.');
+      setLoading(false);
     }
   };
 
   const handleAccountTypeChange = (newType: string) => {
     setValue('accountType', newType, { shouldValidate: true });
-    setSelectedPlan(null);
-    setPlanPrice(null);
-  };
-
-  const handleSelectPlan = (plan: (typeof availablePlans)[number], cycle = billingCycle) => {
-    setSelectedPlan(plan.slug);
-    setPlanPrice(cycle === 'yearly' ? plan.priceYearly : plan.priceMonthly);
   };
 
   const renderStepContent = () => {
@@ -686,121 +527,12 @@ useEffect(() => {
                 approves your account.
               </Alert>
             )}
-
-            <div className="mt-4 border-t border-border pt-4">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold text-text">Select a plan</h3>
-                {availablePlans.some((p) => !p.isCustomPrice && (p.priceMonthly > 0 || p.priceYearly > 0)) && (
-                  <div className="inline-flex rounded-lg border border-border bg-surface-sunken p-0.5 text-xs">
-                    {(['monthly', 'yearly'] as const).map((cycle) => (
-                      <button
-                        key={cycle}
-                        type="button"
-                        onClick={() => {
-                          setBillingCycle(cycle);
-                          const current = availablePlans.find((p) => p.slug === selectedPlan);
-                          if (current) {
-                            setPlanPrice(cycle === 'yearly' ? current.priceYearly : current.priceMonthly);
-                          }
-                        }}
-                        className={`rounded-md px-2.5 py-1 font-medium capitalize transition-colors ${
-                          billingCycle === cycle
-                            ? 'bg-brand text-white'
-                            : 'text-text-muted hover:text-text'
-                        }`}
-                      >
-                        {cycle}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {plansLoading ? (
-                <div className="flex justify-center py-4">
-                  <Loading />
-                </div>
-              ) : availablePlans.length > 0 ? (
-                <div className="flex flex-col gap-2">
-                  {availablePlans.map((plan) => {
-                    const isSelected =
-                      selectedPlan === plan.slug ||
-                      selectedPlan?.toLowerCase() === plan.name.toLowerCase();
-                    const price =
-                      billingCycle === 'yearly' ? plan.priceYearly : plan.priceMonthly;
-                    return (
-                      <button
-                        key={plan.id}
-                        type="button"
-                        aria-pressed={isSelected}
-                        onClick={() => handleSelectPlan(plan)}
-                        className={`flex items-center justify-between gap-3 rounded-xl border p-3 text-left transition-colors ${
-                          isSelected
-                            ? 'border-brand bg-brand/10'
-                            : 'border-border hover:bg-surface-muted'
-                        }`}
-                      >
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm font-semibold text-text">{plan.name}</span>
-                            {plan.isPopular && <Badge tone="warning">Popular</Badge>}
-                          </div>
-                          {plan.description && (
-                            <span className="block truncate text-xs text-text-muted">
-                              {plan.description}
-                            </span>
-                          )}
-                        </div>
-                        <div className="shrink-0 text-right">
-                          <span className="text-sm font-semibold text-text">
-                            {plan.isCustomPrice
-                              ? 'Custom'
-                              : price === 0
-                                ? 'Free'
-                                : `$${price}/${billingCycle === 'yearly' ? 'yr' : 'mo'}`}
-                          </span>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : null}
-            </div>
           </div>
         );
 
       case 'personal':
         return (
           <div key="personal-info-step" className="[animation:soocify-fade-up_0.5s_ease-out]">
-            {selectedPlan && (
-              <div className="mb-5 flex items-center gap-3 rounded-xl border border-border bg-surface-sunken p-3">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand text-white">
-                  {accountType === 'agency' ? (
-                    <AgencyIcon style={{ fontSize: 20 }} />
-                  ) : accountType === 'creator' ? (
-                    <Person style={{ fontSize: 20 }} />
-                  ) : (
-                    <BusinessIcon style={{ fontSize: 20 }} />
-                  )}
-                </span>
-                <div className="flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-semibold text-text">
-                      {selectedPlan.replace(/-/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase())}{' '}
-                      Plan
-                    </span>
-                    <Badge tone="info">{selectedAccountType?.label || accountType}</Badge>
-                    {billingCycle === 'yearly' && <Badge tone="success">15% OFF</Badge>}
-                  </div>
-                  <p className="text-xs text-text-muted">
-                    $
-                    {billingCycle === 'yearly'
-                      ? `${Math.round(planPrice! / 12)}/mo (billed $${planPrice!} annually)`
-                      : `${planPrice!}/month`}
-                  </p>
-                </div>
-              </div>
-            )}
             <h2 className="mb-4 text-base font-semibold text-text">About you</h2>
             <div className="grid gap-4 sm:grid-cols-2">
               <Input
@@ -869,7 +601,6 @@ useEffect(() => {
               fieldClassName="mb-4"
               value={country}
               onChange={(e) => setCountry(e.target.value)}
-              hint="Nepal is billed by invoice; other countries use card checkout."
             >
               <option value="">Select country</option>
               {COUNTRIES.map((c) => (
@@ -1072,44 +803,6 @@ useEffect(() => {
           </div>
         );
 
-      case 'verify':
-        return (
-          <div
-            key="verify-step"
-            className="text-center [animation:soocify-fade-up_0.5s_ease-out]"
-          >
-            <h2 className="mb-2 text-lg font-semibold text-text">Confirm your email</h2>
-            <p className="mb-6 text-sm text-text-muted">
-              We sent a 6-digit code to <strong>{otpEmail}</strong>. Your account is created
-              once you enter it.
-            </p>
-
-            <Input
-              autoFocus
-              fieldClassName="mx-auto mb-4 w-[260px]"
-              className="h-14 text-center text-3xl font-semibold tracking-[0.5em]"
-              value={otpCode}
-              onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && otpCode.length === 6) handleVerifyOtp();
-              }}
-              placeholder="000000"
-              inputMode="numeric"
-              maxLength={6}
-            />
-
-            <div>
-              <Button size="sm" onClick={handleResendOtp} disabled={resendIn > 0}>
-                {resendIn > 0 ? `Resend code in ${resendIn}s` : 'Resend code'}
-              </Button>
-            </div>
-
-            <p className="mt-4 text-xs text-text-muted">
-              The code expires in 10 minutes. Check your spam folder if it has not arrived.
-            </p>
-          </div>
-        );
-
       default:
         return null;
     }
@@ -1140,7 +833,7 @@ useEffect(() => {
               Create your account
             </h1>
             <p className="text-sm text-text-muted">
-              Start your 14-day free trial today
+              Set up your self-hosted Soocify workspace
             </p>
           </div>
 
@@ -1212,36 +905,17 @@ useEffect(() => {
                 Back
               </Button>
 
-              {currentStep === 'finish' ? (
+              {currentStep === 'finish' || currentStep === 'security' ? (
                 <Button
                   // Its own key: reusing the "Next" button's element let the click that
                   // opened this step count as a submit.
-                  key="google-finish"
+                  key="register-submit"
                   type="submit"
                   variant="primary"
                   loading={loading}
                   disabled={!isCreator && slugAvailable === false}
                 >
                   Create account
-                </Button>
-              ) : currentStep === 'verify' ? (
-                <Button
-                  type="button"
-                  variant="primary"
-                  onClick={handleVerifyOtp}
-                  loading={verifying}
-                  disabled={otpCode.length !== 6}
-                >
-                  Verify &amp; create account
-                </Button>
-              ) : currentStep === 'security' ? (
-                <Button
-                  type="submit"
-                  variant="primary"
-                  loading={loading}
-                  disabled={slugAvailable === false}
-                >
-                  Send verification code
                 </Button>
               ) : (
                 <Button key="next" type="button" variant="primary" onClick={handleNext}>

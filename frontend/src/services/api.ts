@@ -327,10 +327,12 @@ class ApiService implements Pick<AxiosInstance, 'get' | 'post' | 'put' | 'delete
     lastName: string;
     organizationName: string;
     organizationSlug: string;
+    acceptedPrivacyPolicy?: boolean;
     selectedPlan?: string | null;
     planPrice?: number | null;
     billingCycle?: 'monthly' | 'yearly';
     country?: string;
+    timezone?: string;
   }) {
     return this.api.post('/auth/register', data);
   }
