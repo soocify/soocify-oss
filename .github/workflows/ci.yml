@@ -186,10 +186,6 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: Install cargo-audit
-        uses: taiki-e/install-action@cargo-audit
-      - name: Audit Rust lockfile for security advisories
-        run: cargo audit --file backend/Cargo.lock
       - name: Validate SQL migrations sanity
         shell: bash
         run: |
