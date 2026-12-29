@@ -1,5 +1,6 @@
 [package]
 name = "soocify-core"
+publish = false
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -60,3 +61,11 @@ path = "../../tests/notifications.rs"
 [[test]]
 name = "cutover_poc"
 path = "../../tests/cutover_poc.rs"
+
+[[test]]
+name = "http_security"
+path = "../../tests/http_security.rs"
+
+[[test]]
+name = "api_e2e"
+path = "../../tests/api_e2e.rs"

@@ -1,4 +1,5 @@
-# Static security analysis of the TypeScript code, on PRs and weekly.
+# Static security analysis of the frontend (TypeScript), the backend (Rust) and
+# the workflow files themselves, on every PR (forks included), on main, and weekly.
 name: CodeQL
 
 on:
@@ -7,20 +8,32 @@ on:
     branches: [main]
   schedule:
     - cron: '23 3 * * 1'
+  workflow_dispatch:
 
 permissions:
   contents: read
   security-events: write
 
+concurrency:
+  group: codeql-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   analyze:
-    name: CodeQL (javascript-typescript)
+    name: CodeQL (${{ matrix.language }})
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript, rust, actions]
     steps:
       - uses: actions/checkout@v4
       - uses: github/codeql-action/init@v3
         with:
-          languages: javascript-typescript
+          languages: ${{ matrix.language }}
+          build-mode: none
           queries: security-and-quality
       - uses: github/codeql-action/analyze@v3
+        with:
+          category: /language:${{ matrix.language }}

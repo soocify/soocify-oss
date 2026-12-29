@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   backend:
-    name: Backend Rust (fmt, clippy, unit/integration tests, migrate & seed)
+    name: Backend Rust (fmt, clippy, tests, migrate, seed, live API E2E)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -38,6 +38,7 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       NODE_ENV: test
+      DATABASE_URL: postgres://soocify:soocify@localhost:5432/soocify
       DB_HOST: localhost
       DB_PORT: 5432
       DB_USERNAME: soocify
@@ -59,15 +60,21 @@ jobs:
         run: cargo fmt --all -- --check
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
-      - name: Unit, integration & PoC parity tests
-        run: cargo test --workspace
-      - name: Migrations apply to an empty database
-        run: cargo run -p soocify-cli -- migrate
-      - name: Default data seeds
-        run: cargo run -p soocify-cli -- seed
+      - name: Unit, integration, HTTP security & PoC parity tests
+        run: cargo test --workspace --locked
+      - name: Migrations apply & are idempotent
+        run: |
+          cargo run --locked -p soocify-cli -- migrate
+          cargo run --locked -p soocify-cli -- migrate
+      - name: Default data seeds & is idempotent
+        run: |
+          cargo run --locked -p soocify-cli -- seed
+          cargo run --locked -p soocify-cli -- seed
+      - name: Live PostgreSQL API E2E tests
+        run: cargo test --workspace --locked --test api_e2e -- --ignored --test-threads=1
 
   frontend:
-    name: Frontend (lint, typecheck, build)
+    name: Frontend (lint, typecheck, unit tests, build)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -89,6 +96,8 @@ jobs:
         run: yarn lint
       - name: Typecheck
         run: npx tsc --noEmit -p tsconfig.json
+      - name: Unit tests
+        run: yarn test
       - name: Build
         run: yarn build
 
@@ -140,7 +149,7 @@ jobs:
       - name: Build & start the Rust API
         working-directory: backend
         run: |
-          cargo build --release --bin soocify-cli --bin soocify-server
+          cargo build --release --locked --bin soocify-cli --bin soocify-server
           ./target/release/soocify-cli migrate
           ./target/release/soocify-cli seed
           nohup ./target/release/soocify-server > ../api.log 2>&1 &
@@ -170,6 +179,60 @@ jobs:
             api.log
             web.log
           retention-days: 7
+
+  security-and-config:
+    name: Security audit, migrations & Docker Compose config
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install cargo-audit
+        uses: taiki-e/install-action@cargo-audit
+      - name: Audit Rust lockfile for security advisories
+        run: cargo audit --file backend/Cargo.lock
+      - name: Validate SQL migrations sanity
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(backend/migrations/*.sql)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::No SQL migrations found under backend/migrations/."
+            exit 1
+          fi
+          prefixes=()
+          for f in "${files[@]}"; do
+            base=$(basename "$f")
+            if [[ ! "$base" =~ ^([0-9]{4})_.+\.sql$ ]]; then
+              echo "::error::Migration filename must match NNNN_description.sql: $base"
+              exit 1
+            fi
+            prefix="${BASH_REMATCH[1]}"
+            for seen in "${prefixes[@]:-}"; do
+              if [ "$seen" = "$prefix" ]; then
+                echo "::error::Duplicate migration numeric prefix $prefix ($base)"
+                exit 1
+              fi
+            done
+            prefixes+=("$prefix")
+            if grep -qiE '\bDROP[[:space:]]+DATABASE\b' "$f"; then
+              echo "::error::Forbidden DROP DATABASE statement in migration $base"
+              exit 1
+            fi
+          done
+      - name: Validate Docker Compose config
+        shell: bash
+        env:
+          DB_USERNAME: soocify
+          DB_PASSWORD: ci-throwaway-password
+          DB_NAME: soocify
+          NEXT_PUBLIC_API_URL: http://localhost:3001/api/v1
+          NEXT_PUBLIC_SOCKET_URL: http://localhost:3001
+        run: |
+          set -euo pipefail
+          cp backend/.env.example backend/.env
+          trap 'rm -f backend/.env' EXIT
+          docker compose --env-file backend/.env config --quiet
 
   docker:
     name: Docker images build

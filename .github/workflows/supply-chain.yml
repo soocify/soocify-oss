@@ -1,0 +1,59 @@
+# Dependency safety for every PR (forks included), main, and a weekly re-check
+# (new advisories appear for code that has not changed).
+#
+# Read-only, no secrets: safe for pull requests from forks.
+name: Supply chain
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supply-chain-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cargo-deny:
+    name: Rust dependencies (advisories, licences, sources)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          manifest-path: backend/Cargo.toml
+          command: check advisories licenses bans sources
+
+  osv-scanner:
+    name: Known vulnerabilities in lockfiles (Rust and npm)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install OSV-Scanner
+        run: |
+          curl -fsSL -o osv-scanner https://github.com/google/osv-scanner/releases/download/v2.0.2/osv-scanner_linux_amd64
+          chmod +x osv-scanner
+      - name: Scan backend/Cargo.lock and frontend/yarn.lock
+        run: ./osv-scanner scan source --lockfile backend/Cargo.lock --lockfile frontend/yarn.lock
+
+  trivy:
+    name: Dockerfiles and config are safe
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan Dockerfiles, compose and workflow config for misconfigurations
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: config
+          scan-ref: .
+          severity: HIGH,CRITICAL
+          exit-code: '1'

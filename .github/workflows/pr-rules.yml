@@ -94,8 +94,11 @@ jobs:
           head: ${{ github.event.pull_request.head.sha }}
           extra_args: --results=verified,unknown
       - name: No .env files
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          if git diff --name-only "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}" \
+          if git diff --name-only "$BASE" "$HEAD" \
                | grep -E '(^|/)\.env($|\.)' | grep -vE '\.env\.example$'; then
             echo "::error::Do not commit .env files. Add new variables to .env.example instead."
             exit 1
@@ -109,3 +112,111 @@ jobs:
       - uses: actions/dependency-review-action@v4
         with:
           fail-on-severity: high
+
+  migrations:
+    name: Existing migrations are unchanged
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Only new migration files may be added
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # A migration that already ran on someone's database must never change:
+          # add a new numbered file instead.
+          changed=$(git diff --name-status "$BASE" "$HEAD" -- backend/migrations | grep -vE '^A' || true)
+          if [ -n "$changed" ]; then
+            echo "::error::Existing migrations were modified, renamed or deleted. Add a new migration instead:"
+            echo "$changed"
+            exit 1
+          fi
+          # New files must sort after every existing one.
+          last=$(git ls-tree --name-only "$BASE" backend/migrations/ | sort | tail -1 | xargs -r basename)
+          for f in $(git diff --name-only --diff-filter=A "$BASE" "$HEAD" -- backend/migrations); do
+            name=$(basename "$f")
+            if [ -n "$last" ] && [[ ! "$name" > "$last" ]]; then
+              echo "::error::$name must be numbered after the latest migration ($last)."
+              exit 1
+            fi
+          done
+
+  workflows:
+    name: Workflow files are valid
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: actionlint (workflow syntax, expressions, and shellcheck of run steps)
+        run: |
+          bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash) 1.7.7
+          ./actionlint -color
+
+  governance:
+    name: License, CODEOWNERS & immutable migrations
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify LICENSE, CODEOWNERS, governance files & immutable migrations
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+
+          # 1. Verify LICENSE exists, preserves required copyright notice & PolyForm text
+          if [ ! -f LICENSE ]; then
+            echo "::error::LICENSE file is missing."
+            exit 1
+          fi
+          first_line=$(head -n 1 LICENSE)
+          expected_notice="Required Notice: Copyright 2026 Soocify (https://soocify.com)"
+          if [ "$first_line" != "$expected_notice" ]; then
+            echo "::error::LICENSE line 1 must be \"$expected_notice\" (got: \"$first_line\")."
+            exit 1
+          fi
+          if ! grep -qF "PolyForm Noncommercial License 1.0.0" LICENSE; then
+            echo "::error::LICENSE must contain \"PolyForm Noncommercial License 1.0.0\"."
+            exit 1
+          fi
+
+          # 2. Verify .github/CODEOWNERS exists and protects key governance paths
+          if [ ! -s .github/CODEOWNERS ]; then
+            echo "::error::.github/CODEOWNERS is missing or empty."
+            exit 1
+          fi
+          for required_pattern in "LICENSE" ".github/" "backend/migrations/"; do
+            if ! grep -qF "$required_pattern" .github/CODEOWNERS; then
+              echo "::error::.github/CODEOWNERS must retain a rule covering \"$required_pattern\"."
+              exit 1
+            fi
+          done
+
+          # 3. Verify core security & ruleset governance files exist and are non-empty
+          for required_file in ".github/workflows/leak-check.yml" ".github/rulesets/main.json"; do
+            if [ ! -s "$required_file" ]; then
+              echo "::error::Required governance file \"$required_file\" is missing or empty."
+              exit 1
+            fi
+          done
+
+          # 4. Verify LICENSE itself was not modified or deleted in this PR
+          license_diff=$(git diff --name-status "$BASE" "$HEAD" -- LICENSE || true)
+          if [ -n "$license_diff" ]; then
+            echo "::error::LICENSE must not be modified or deleted in a pull request:"
+            echo "$license_diff"
+            exit 1
+          fi
+
+          # 5. Verify existing SQL migrations were not modified or deleted (new 'A' migrations are allowed)
+          migration_diff=$(git diff --name-status "$BASE" "$HEAD" -- 'backend/migrations/*.sql' | grep -vE '^A[[:space:]]' || true)
+          if [ -n "$migration_diff" ]; then
+            echo "::error::Existing SQL migrations under backend/migrations/ must not be modified or deleted. Add a new numbered migration instead:"
+            echo "$migration_diff"
+            exit 1
+          fi

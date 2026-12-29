@@ -12,6 +12,8 @@
     "analyze": "cross-env ANALYZE=true next build",
     "analyze:server": "cross-env BUNDLE_ANALYZE=server next build",
     "analyze:browser": "cross-env BUNDLE_ANALYZE=browser next build",
+    "test": "vitest run && node --import ./tests/register-paths.mjs --test tests/*.test.ts",
+    "test:watch": "vitest",
     "test:e2e": "playwright test"
   },
   "dependencies": {
@@ -64,6 +66,7 @@
     "eslint-config-next": "^16.2.2",
     "postcss": "^8.4.26",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^3"
   }
 }

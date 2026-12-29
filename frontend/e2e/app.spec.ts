@@ -86,3 +86,30 @@ test('a draft saved through the API shows up in Posts', async ({ page, request }
   await page.waitForLoadState('networkidle');
   await expect(page.getByText(/UI draft|Draft from the browser test/).first()).toBeVisible();
 });
+
+test('API health and CSRF endpoints respond cleanly', async ({ request }) => {
+  const healthRes = await request.get(`${API}/system/health`);
+  expect(healthRes.status(), await healthRes.text()).toBe(200);
+  const healthBody = await healthRes.json();
+  const healthData = healthBody.data ?? healthBody;
+  expect(healthData.status).toBe('operational');
+
+  const csrfRes = await request.get(`${API}/auth/csrf`);
+  expect(csrfRes.status(), await csrfRes.text()).toBe(200);
+  const csrfBody = await csrfRes.json();
+  const csrfToken = csrfBody.data?.csrfToken ?? csrfBody.csrfToken;
+  expect(typeof csrfToken).toBe('string');
+  expect(csrfToken.length).toBeGreaterThan(0);
+});
+
+test('white-labeling is absent in OSS', async ({ page, request }) => {
+  const knownHostRes = await request.get(`${API}/system/known-host`);
+  expect(knownHostRes.status()).toBe(404);
+
+  await signIn(page);
+  const brandingRes = await page.goto('/branding');
+  const status = brandingRes?.status() ?? 200;
+  const redirectedAway = !page.url().includes('/branding');
+  expect(status === 404 || redirectedAway).toBe(true);
+  await expect(page.getByText(/custom domain|white[- ]label/i)).toHaveCount(0);
+});

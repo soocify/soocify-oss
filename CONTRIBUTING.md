@@ -23,8 +23,9 @@ Every item is enforced by a required check or by branch rules:
 
 | Rule | Checked by |
 |---|---|
-| Rust backend passes `fmt`, `clippy -D warnings`, unit/integration tests, and fresh DB `migrate` + `seed` | `CI / Backend Rust` |
-| Frontend lints, typechecks, and builds | `CI / Frontend` |
+| Rust backend passes `fmt`, `clippy -D warnings`, unit/integration tests, fresh DB `migrate` + `seed`, and live API E2E | `CI / Backend Rust` |
+| Frontend lints (`yarn lint`), typechecks (`yarn type-check`), passes unit tests (`yarn test`), and builds (`yarn build`) | `CI / Frontend` |
+| Security audit, SQL migration checks, and Docker Compose config validate cleanly | `CI / Security audit, migrations & Docker Compose config` |
 | Browser end-to-end tests pass | `CI / Browser end-to-end` |
 | Docker images build | `CI / Docker` |
 | No private `ee/` paths, secrets, or local machine paths | `Leak Check` |
@@ -33,7 +34,8 @@ Every item is enforced by a required check or by branch rules:
 | At most 1500 changed lines and 60 files | `PR rules / size` |
 | No secrets or `.env` files | `PR rules / secrets` |
 | No new dependency with a high-severity vulnerability | `PR rules / dependencies` |
-| No new CodeQL security findings | `CodeQL` |
+| `LICENSE` / `Required Notice:` and `CODEOWNERS` preserved; existing migrations unchanged | `PR rules / License, CODEOWNERS & immutable migrations` |
+| No new CodeQL security findings in TypeScript or workflow files | `CodeQL (javascript-typescript, actions)` |
 | Approved by a code owner; approval dismissed if you push again | branch ruleset |
 | All review conversations resolved | branch ruleset |
 | Up to date with `main` | branch ruleset |
@@ -58,16 +60,54 @@ Allowed title types: `feat`, `fix`, `docs`, `refactor`, `perf`, `test`, `build`,
 - **Secrets**: never commit keys or `.env` files. Add new variables, empty, to `.env.example`.
 - **No unrelated changes**: reformatting or renaming outside your change makes review harder and will be asked to be split out.
 
-## Running it locally
+## Running it locally & before opening a PR
 
-See [docs/development.md](docs/development.md). Before pushing, run the same checks CI runs:
+See [docs/development.md](docs/development.md). Before opening a PR (or pushing updates to a fork), run the one-command local verification runner:
 
 ```bash
-cd backend  && cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
-cd frontend && yarn lint && npx tsc --noEmit -p tsconfig.json && yarn build
+./scripts/test-all.sh                # all offline checks: Rust fmt/clippy/tests, frontend lint/type-check/test/build, LICENSE/CODEOWNERS, migrations, leak check
+./scripts/test-all.sh --skip-build   # same offline checks, skipping yarn build for fast iteration
+./scripts/test-all.sh --live-db      # also run migrate (x2), seed (x2), and Rust live API E2E tests against PostgreSQL
+./scripts/test-all.sh --e2e          # also run Playwright browser end-to-end tests (yarn test:e2e)
 ```
 
-New behaviour needs tests: a `#[cfg(test)]` unit test beside the code, an integration test in `backend/tests/`, or a browser test in `frontend/e2e/` for user-facing flows.
+You can also run individual suites directly:
+
+- **Backend (Rust)** (from `backend/`):
+  ```bash
+  cargo fmt --all -- --check
+  cargo clippy --workspace --all-targets -- -D warnings
+  cargo test --workspace
+  # Live API E2E tests (requires PostgreSQL):
+  cargo test --workspace --test api_e2e -- --ignored --test-threads=1
+  ```
+- **Frontend** (from `frontend/`):
+  ```bash
+  yarn lint
+  yarn type-check
+  yarn test
+  yarn build
+  yarn test:e2e   # Playwright browser tests (requires API + web app running)
+  ```
+
+New behaviour needs tests:
+
+- **Backend:** a `#[cfg(test)]` unit test beside the code, an integration test in `backend/tests/`, or a live API E2E test (`api_e2e`).
+- **Frontend logic** (pure functions, editor operations, helpers): a Vitest test (`*.test.ts`), run with `yarn test`.
+- **User-facing flows:** a Playwright test in `frontend/e2e/`, run with `yarn test:e2e`.
+
+### When you open a PR from a fork
+
+1. Your first PR waits for a maintainer to approve running the workflows (once per contributor).
+2. The PR is labelled by area, and first-time contributors get a welcome comment listing the required checks.
+3. Fork PRs never receive repository secrets: workflows run read-only, so your code can build and test safely without accessing secrets.
+4. The following automated checks run on every PR (including fork PRs):
+   - **CI**: Backend Rust (`fmt`, `clippy`, workspace tests, `migrate`, `seed`, live API E2E), Frontend (`yarn lint`, `yarn type-check`, `yarn test`, `yarn build`), Security audit / migrations / Docker Compose config, Playwright browser E2E, and Docker image builds.
+   - **PR rules**: Conventional Commits title validation, PR template & checklist completeness, reviewable PR size limit, TruffleHog secret scanning, dependency vulnerability review, and the **License, CODEOWNERS & immutable migrations** guard.
+   - **Leak check**: Open-core boundary and secret leak check (blocks forbidden private paths/imports, `.env` files, private keys, secret patterns, and local machine paths).
+   - **CodeQL**: Static security analysis for `javascript-typescript` and `actions` workflows.
+   - **Dependabot**: Automated weekly/monthly dependency update PRs for Cargo (`/backend`), npm (`/frontend`), Dockerfiles, and GitHub Actions.
+5. The AI review posts a summary (✅ / ⚠️ / ❌) with the reason for any blocking issue. A maintainer makes the final decision.
 
 ## Reporting bugs and security issues
 

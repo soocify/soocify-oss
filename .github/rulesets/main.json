@@ -3,13 +3,24 @@
   "target": "branch",
   "enforcement": "active",
   "conditions": {
-    "ref_name": { "include": ["~DEFAULT_BRANCH"], "exclude": [] }
+    "ref_name": {
+      "include": [
+        "~DEFAULT_BRANCH"
+      ],
+      "exclude": []
+    }
   },
   "bypass_actors": [],
   "rules": [
-    { "type": "deletion" },
-    { "type": "non_fast_forward" },
-    { "type": "required_linear_history" },
+    {
+      "type": "deletion"
+    },
+    {
+      "type": "non_fast_forward"
+    },
+    {
+      "type": "required_linear_history"
+    },
     {
       "type": "pull_request",
       "parameters": {
@@ -18,7 +29,9 @@
         "require_code_owner_review": true,
         "require_last_push_approval": true,
         "required_review_thread_resolution": true,
-        "allowed_merge_methods": ["squash"]
+        "allowed_merge_methods": [
+          "squash"
+        ]
       }
     },
     {
@@ -26,17 +39,66 @@
       "parameters": {
         "strict_required_status_checks_policy": true,
         "required_status_checks": [
-          { "context": "Backend Rust (fmt, clippy, unit/integration tests, migrate & seed)" },
-          { "context": "Frontend (lint, typecheck, build)" },
-          { "context": "Browser end-to-end (Playwright)" },
-          { "context": "Docker images build" },
-          { "context": "Open-core boundary & secret leak check" },
-          { "context": "PR title follows Conventional Commits" },
-          { "context": "PR description is complete" },
-          { "context": "PR is a reviewable size" },
-          { "context": "No secrets committed" },
-          { "context": "New dependencies are safe" },
-          { "context": "CodeQL (javascript-typescript)" }
+          {
+            "context": "Backend Rust (fmt, clippy, tests, migrate, seed, live API E2E)"
+          },
+          {
+            "context": "Frontend (lint, typecheck, unit tests, build)"
+          },
+          {
+            "context": "Security audit, migrations & Docker Compose config"
+          },
+          {
+            "context": "Browser end-to-end (Playwright)"
+          },
+          {
+            "context": "Docker images build"
+          },
+          {
+            "context": "Open-core boundary & secret leak check"
+          },
+          {
+            "context": "PR title follows Conventional Commits"
+          },
+          {
+            "context": "PR description is complete"
+          },
+          {
+            "context": "PR is a reviewable size"
+          },
+          {
+            "context": "No secrets committed"
+          },
+          {
+            "context": "New dependencies are safe"
+          },
+          {
+            "context": "Existing migrations are unchanged"
+          },
+          {
+            "context": "Workflow files are valid"
+          },
+          {
+            "context": "License, CODEOWNERS & immutable migrations"
+          },
+          {
+            "context": "Rust dependencies (advisories, licences, sources)"
+          },
+          {
+            "context": "Known vulnerabilities in lockfiles (Rust and npm)"
+          },
+          {
+            "context": "Dockerfiles and config are safe"
+          },
+          {
+            "context": "CodeQL (javascript-typescript)"
+          },
+          {
+            "context": "CodeQL (rust)"
+          },
+          {
+            "context": "CodeQL (actions)"
+          }
         ]
       }
     }

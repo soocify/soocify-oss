@@ -1,0 +1,22 @@
+# Labels added automatically to pull requests by the paths they change.
+backend:
+  - changed-files:
+      - any-glob-to-any-file: backend/**
+frontend:
+  - changed-files:
+      - any-glob-to-any-file: frontend/**
+database:
+  - changed-files:
+      - any-glob-to-any-file: backend/migrations/**
+video-editor:
+  - changed-files:
+      - any-glob-to-any-file: frontend/src/components/studio/video/**
+ci:
+  - changed-files:
+      - any-glob-to-any-file: .github/**
+docs:
+  - changed-files:
+      - any-glob-to-any-file: ['**/*.md', docs/**]
+dependencies:
+  - changed-files:
+      - any-glob-to-any-file: [backend/Cargo.lock, '**/Cargo.toml', frontend/yarn.lock, frontend/package.json]
