@@ -1,34 +1,38 @@
-# Automatic code review by Google Gemini on every pull request, forks included.
+# Automatic code review by Google Gemini on every pull request.
 #
 # Setup: add a `GEMINI_API_KEY` repository secret (Settings -> Secrets and
 # variables -> Actions). Optionally set a repository variable
-# `GEMINI_REVIEW_MODEL` (defaults to `gemini-2.5-flash`).
+# `GEMINI_REVIEW_MODEL` (defaults to `gemini-3.5-flash-lite`).
 #
-# Why pull_request_target: GitHub hides secrets from `pull_request` runs on
-# forks, so the review could never run for outside contributors. This trigger
-# has access to `GEMINI_API_KEY`, so it is strictly locked down:
-#   - no untrusted PR code is ever checked out, installed, built, or executed;
-#   - the job only reads the PR metadata and diff via the GitHub API;
-#   - Gemini's response is posted as a single sticky PR comment (never merged
-#     or approved automatically — a maintainer always makes the final decision).
+# Runs on `pull_request` (no `pull_request_target` policy required). For PRs
+# from external forks, GitHub hides repository secrets on `pull_request`, so
+# this job skips automatically; a maintainer can still trigger a review on any
+# fork PR via Actions -> AI review -> Run workflow (`workflow_dispatch`) by
+# entering the PR number. No untrusted PR code is ever checked out or executed.
 name: AI review
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: 'Pull request number to review (works for fork PRs too)'
+        required: true
+        type: string
 
 permissions:
   contents: read
   pull-requests: write
 
 concurrency:
-  group: ai-review-${{ github.event.pull_request.number }}
+  group: ai-review-${{ github.event.pull_request.number || inputs.pr_number }}
   cancel-in-progress: true
 
 jobs:
   review:
     name: Gemini review
-    if: github.event.pull_request.draft == false && github.event.pull_request.user.login != 'dependabot[bot]'
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.draft == false && github.event.pull_request.user.login != 'dependabot[bot]')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -50,14 +54,21 @@ jobs:
         shell: bash
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_MODEL: ${{ vars.GEMINI_REVIEW_MODEL || 'gemini-2.5-flash' }}
+          GEMINI_MODEL: ${{ vars.GEMINI_REVIEW_MODEL || 'gemini-3.5-flash-lite' }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
         run: |
           set -euo pipefail
+
+          # Populate title/author when triggered manually via workflow_dispatch.
+          if [ -z "$PR_TITLE" ] || [ -z "$PR_AUTHOR" ]; then
+            PR_TITLE="$(gh pr view "$PR_NUMBER" --repo "$REPO" --json title --jq .title)"
+            PR_AUTHOR="$(gh pr view "$PR_NUMBER" --repo "$REPO" --json author --jq .author.login)"
+            export PR_TITLE PR_AUTHOR
+          fi
 
           # Fetch PR diff via GitHub API (never checks out or runs fork code).
           gh pr diff "$PR_NUMBER" --repo "$REPO" > /tmp/pr.diff || true
@@ -70,7 +81,7 @@ jobs:
           const fs = require('node:fs');
 
           const apiKey = process.env.GEMINI_API_KEY;
-          const model = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
+          const model = (process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim();
           const ghToken = process.env.GH_TOKEN;
           const repo = process.env.REPO;
           const prNumber = process.env.PR_NUMBER;
