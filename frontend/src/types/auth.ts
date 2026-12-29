@@ -72,7 +72,6 @@ export interface RegisterData {
 }
 
 export enum UserRole {
-  SUPER_ADMIN = 'super_admin',
   ADMIN = 'admin',
   MANAGER = 'manager',
   CONTENT_CREATOR = 'content_creator',

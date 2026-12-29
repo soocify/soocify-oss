@@ -144,7 +144,14 @@ docs/       Guides, screenshots, demo video
 
 ## Contributing
 
-Contributions are welcome! Read **[CONTRIBUTING.md](CONTRIBUTING.md)** first. In short:
+Contributions are welcome! Read **[CONTRIBUTING.md](CONTRIBUTING.md)** first.
+
+**Using an AI coding agent?** Codex, Claude Code, Cursor, Copilot, Gemini and Jules pick up
+**[AGENTS.md](AGENTS.md)** automatically: layout, commands, conventions and how to add
+modules, migrations, MCP tools and pages. Or open the repo in a **Codespace / Dev Container**
+(`.devcontainer/`) to get Rust, Node, ffmpeg and Postgres ready in one step.
+
+In short:
 
 1. Fork the repo, then branch from `main`.
 2. Make your change, with tests.

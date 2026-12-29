@@ -1,0 +1,26 @@
+services:
+  dev:
+    image: mcr.microsoft.com/devcontainers/base:bookworm
+    volumes:
+      - ..:/workspaces/soocify:cached
+    command: sleep infinity
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USERNAME: soocify
+      DB_PASSWORD: soocify
+      DB_NAME: soocify
+    depends_on: [postgres]
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: soocify
+      POSTGRES_PASSWORD: soocify
+      POSTGRES_DB: soocify
+    volumes:
+      - devcontainer-pg:/var/lib/postgresql/data
+
+volumes:
+  devcontainer-pg:

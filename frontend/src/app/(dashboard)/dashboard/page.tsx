@@ -254,7 +254,7 @@ export default function DashboardPage() {
       const isPlatformOwner =
         user.organization?.slug === 'platform' ||
         user.organization?.name === 'Platform Administration' ||
-        user.role === 'super_admin';
+        String(user.role) === 'super_admin';
 
       const hasPlatformAdminRoute = eeRoutes.some((r) => r.path === '/platform-admin');
       if (isPlatformOwner && hasPlatformAdminRoute) {

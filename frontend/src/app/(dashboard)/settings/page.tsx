@@ -565,7 +565,7 @@ export default function SettingsPage() {
   // Same rule as PATCH /users/me: admins only, counting an admin of their own
   // organization who is working elsewhere under a lesser role.
   const canEditProfile = [user?.role, user?.homeRole].some(
-    (role) => role === 'admin' || role === 'super_admin',
+    (role) => role === 'admin',
   );
 
   /**

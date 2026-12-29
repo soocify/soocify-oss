@@ -103,10 +103,10 @@ export default function UsersPage() {
   const { user: currentUser } = useUser();
 
   // Mirrors the API: nobody changes their own role or permissions, and admins are
-  // equals — only a super admin can edit another admin.
-  const isAdminRole = (role?: string) => role === 'admin' || role === 'super_admin';
+  // equals — an admin cannot edit another admin.
+  const isAdminRole = (role?: string) => role === 'admin';
   const isProtectedAdmin = (user: User) =>
-    user.id !== currentUser?.id && isAdminRole(user.role) && currentUser?.role !== 'super_admin';
+    user.id !== currentUser?.id && isAdminRole(user.role);
   const [openPermissionsDialog, setOpenPermissionsDialog] = useState(false);
 
   // Form state

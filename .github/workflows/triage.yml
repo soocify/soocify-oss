@@ -42,7 +42,7 @@ jobs:
                 '- **Security**: CodeQL, dependency advisories and licences, secret scan, open-core leak check',
                 '- **PR rules**: Conventional Commit title, complete description, reviewable size, existing migrations unchanged',
                 '',
-                'Run them all locally first with `./scripts/check-all.sh`. See [CONTRIBUTING.md](../blob/main/CONTRIBUTING.md) for details.',
+                'Run them all locally first with `./scripts/test-all.sh`. See [CONTRIBUTING.md](../blob/main/CONTRIBUTING.md) for details.',
                 '',
                 'By contributing you agree to the terms in CONTRIBUTING.md.',
               ].join('\n'),
