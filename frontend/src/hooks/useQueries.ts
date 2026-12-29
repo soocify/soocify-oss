@@ -75,13 +75,14 @@ export function useMyOrganizations() {
 
 // ============ CLIENT QUERIES ============
 
-export function useClients() {
+export function useClients(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: queryKeys.clients,
     queryFn: async () => {
       const response = await api.getClients();
       return response.data;
     },
+    enabled: options?.enabled ?? true,
   });
 }
 

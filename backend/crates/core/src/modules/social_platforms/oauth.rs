@@ -62,6 +62,10 @@ const GOOGLE_BUSINESS_ACCOUNTS_URL: &str = "https://mybusinessaccountmanagement.
 /// parameter-name conflicts; handlers extract the platform slug via `Path<String>`.
 pub fn oauth_router() -> Router<AppState> {
     Router::new()
+        .route(
+            "/social-accounts/platforms/scopes",
+            get(handle_platform_scopes),
+        )
         .route("/social-accounts/{id}/auth-url", get(handle_auth_url))
         .route("/social-accounts/{id}/callback", get(handle_callback))
         .route(
@@ -72,6 +76,76 @@ pub fn oauth_router() -> Router<AppState> {
             "/social-accounts/whatsapp/connect",
             post(handle_connect_whatsapp),
         )
+}
+
+async fn handle_platform_scopes(_auth: AuthUser) -> ApiResponse<Value> {
+    ApiResponse::ok(json!({
+        "facebook": [
+            "pages_show_list",
+            "pages_read_engagement",
+            "pages_manage_posts",
+            "pages_manage_metadata",
+            "read_insights",
+            "public_profile"
+        ],
+        "instagram": [
+            "instagram_basic",
+            "instagram_content_publish",
+            "instagram_manage_comments",
+            "instagram_manage_insights",
+            "pages_show_list",
+            "pages_read_engagement"
+        ],
+        "threads": [
+            "threads_basic",
+            "threads_content_publish",
+            "threads_manage_replies",
+            "threads_manage_insights"
+        ],
+        "twitter": [
+            "tweet.read",
+            "tweet.write",
+            "users.read",
+            "media.write",
+            "offline.access"
+        ],
+        "linkedin": [
+            "openid",
+            "profile",
+            "email",
+            "w_member_social"
+        ],
+        "tiktok": [
+            "user.info.basic",
+            "user.info.profile",
+            "user.info.stats",
+            "video.publish",
+            "video.upload",
+            "video.list"
+        ],
+        "youtube": [
+            "https://www.googleapis.com/auth/youtube.upload",
+            "https://www.googleapis.com/auth/youtube.readonly",
+            "https://www.googleapis.com/auth/youtube.force-ssl"
+        ],
+        "pinterest": [
+            "boards:read",
+            "boards:write",
+            "pins:read",
+            "pins:write",
+            "user_accounts:read"
+        ],
+        "mastodon": ["read", "write", "push"],
+        "google_business": [
+            "https://www.googleapis.com/auth/business.manage",
+            "openid",
+            "profile",
+            "email"
+        ],
+        "discord": ["identify", "guilds", "bot"],
+        "bluesky": [],
+        "whatsapp": []
+    }))
 }
 
 // ---------------------------------------------------------------------------

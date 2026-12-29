@@ -156,7 +156,7 @@ export default function SocialAccountsPage() {
   const urlClientId = searchParams?.get('clientId') || '';
   const isAgency =
     (accountType || user?.organization?.accountType || '').toLowerCase() === 'agency';
-  const { data: rawClients = [] } = useClients();
+  const { data: rawClients = [] } = useClients({ enabled: isAgency });
   const clients: AgencyClient[] = useMemo(
     () => (isAgency && Array.isArray(rawClients) ? rawClients : []),
     [isAgency, rawClients],
