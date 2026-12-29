@@ -6,7 +6,7 @@
 Plan, publish and analyse across 13 networks, answer every comment and DM from one inbox,
 run ads, and let your AI assistant do the busywork over MCP.
 
-[Features](#features) · [Demo](#demo) · [Quick start](#quick-start) · [MCP](#use-it-from-your-ai-assistant-mcp) · [Docs](#documentation) · [Contributing](#contributing)
+[Soocify Cloud](https://soocify.com) · [Features](#features) · [Demo](#demo) · [Quick start](#quick-start) · [MCP](#use-it-from-your-ai-assistant-mcp) · [Cloud & Pricing](#soocify-cloud--commercial-plans) · [Docs](#documentation) · [Contributing](#contributing)
 
 <img src="docs/demo/soocify-demo.gif" alt="Soocify walkthrough: dashboard, composer, calendar, inbox, analytics" width="900">
 
@@ -113,10 +113,26 @@ client, the full tool reference and the safety model are in the **[MCP guide](do
 | [Development](docs/development.md) | Local setup, tests, migrations, conventions |
 | API reference | Swagger UI at `<API_URL>/api/docs` |
 
+## Soocify Cloud & Commercial Plans
+
+Don't want to manage servers, databases, or social platform app reviews yourself — or need Soocify for **business, agency, or commercial use**?
+
+**[Get started on Soocify Cloud → https://soocify.com](https://soocify.com)**
+
+| | Self-Hosted OSS (this repo) | [Soocify Cloud (`soocify.com`)](https://soocify.com) |
+|---|---|---|
+| **Use case** | Personal, hobby, research, education, non-profit | Businesses, brands, agencies & commercial teams |
+| **Hosting & updates** | You self-host (Docker / Rust + Postgres 16) | Fully managed cloud, automatic updates & backups |
+| **Social platform apps** | Bring your own Meta / X / TikTok / YouTube developer apps | Pre-approved apps — connect channels in one click |
+| **AI Studio & AI Chat** | Bring your own OpenAI / Gemini / Anthropic key | Built-in AI models & credit plans |
+| **Support & commercial rights** | Community (GitHub Issues & Discussions) | Commercial licence, subscriptions & priority support |
+
+Explore plans and subscribe directly at **[soocify.com](https://soocify.com)** (or **[soocify.com/#pricing](https://soocify.com/#pricing)**).
+
 ## Tech stack
 
 **Backend:** Rust (Axum 0.8 · SQLx · Socketioxide · Tokio · Lettre · Utoipa) · PostgreSQL 16 · ffmpeg
-**Frontend:** Next.js 16 · React 18 · TanStack Query · Tailwind CSS
+**Frontend:** Next.js 16 · React 19 · TanStack Query · Tailwind CSS
 **Quality:** rustfmt · Clippy (`-D warnings`) · Cargo tests · ESLint · TypeScript · Playwright · CodeQL
 
 ```
@@ -128,7 +144,14 @@ docs/       Guides, screenshots, demo video
 
 ## Contributing
 
-Contributions are welcome! Read **[CONTRIBUTING.md](CONTRIBUTING.md)** first. In short:
+Contributions are welcome! Read **[CONTRIBUTING.md](CONTRIBUTING.md)** first.
+
+**Using an AI coding agent?** Codex, Claude Code, Cursor, Copilot, Gemini and Jules pick up
+**[AGENTS.md](AGENTS.md)** automatically: layout, commands, conventions and how to add
+modules, migrations, MCP tools and pages. Or open the repo in a **Codespace / Dev Container**
+(`.devcontainer/`) to get Rust, Node, ffmpeg and Postgres ready in one step.
+
+In short:
 
 1. Fork the repo, then branch from `main`.
 2. Make your change, with tests.
@@ -152,4 +175,4 @@ Soocify is **source-available** under the [PolyForm Noncommercial License 1.0.0]
 - **Free** for personal use, study, hobby projects, research, schools, charities and other non-commercial organisations, including self-hosting it for yourself.
 - **Not allowed without a commercial licence:** selling it, offering it as a paid or hosted service, or using it in a business.
 
-Need it for commercial use? Contact us at https://soocify.com for a commercial licence.
+Need Soocify for your business, agency, or commercial use? Subscribe on **[soocify.com](https://soocify.com)** or reach out at **https://soocify.com** for a commercial licence.

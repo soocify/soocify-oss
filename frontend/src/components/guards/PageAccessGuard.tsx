@@ -31,7 +31,7 @@ export default function PageAccessGuard({ page, children }: PageAccessGuardProps
   //
   // Note this is the *membership* role for the organization being used, not a property of
   // the account — the same person can be an admin here and a viewer elsewhere.
-  const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
+  const isAdmin = user?.role === 'admin';
 
   const allowed = isAdmin || canAccessPage(page);
 

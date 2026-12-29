@@ -24,6 +24,15 @@ test.beforeAll(async ({ request }) => {
       timezone: 'UTC',
     },
   });
+  if (res.status() === 403) {
+    // Self-hosted OSS enforces a single root workspace; when `soocify-cli seed`
+    // already initialized it, sign in with the seeded admin account.
+    user.email = process.env.ADMIN_EMAIL || 'admin@soocify.local';
+    user.password = process.env.ADMIN_PASSWORD || 'ChangeMe123!';
+    const login = await request.post(`${API}/auth/login`, { data: user });
+    expect(login.status(), await login.text()).toBe(200);
+    return;
+  }
   expect(res.status(), await res.text()).toBe(201);
 });
 

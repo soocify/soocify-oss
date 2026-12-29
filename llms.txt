@@ -1,0 +1,25 @@
+# Soocify
+
+> Source-available social media management (PolyForm Noncommercial 1.0.0): schedule and publish to 13 networks (Facebook, Instagram, Threads, X, LinkedIn, TikTok, YouTube, Pinterest, Google Business, Mastodon, Bluesky, Discord, WhatsApp), a unified inbox for comments, DMs, email and leads, analytics and competitor benchmarks, ads on six platforms, an AI studio, a browser video editor, and a built-in MCP server with 53 tools so AI assistants can plan, draft and schedule posts. Self-hostable with Docker. Rust backend (Axum, SQLx, PostgreSQL 16) and Next.js frontend.
+
+Free to self-host for personal, research, educational and non-profit use. Commercial and hosted use: https://soocify.com
+
+## Docs
+
+- [README](https://github.com/soocify/soocify-oss/blob/main/README.md): features, quick start, MCP overview
+- [Self-hosting](https://github.com/soocify/soocify-oss/blob/main/docs/self-hosting.md): Docker or bare metal, HTTPS, upgrades, production checklist
+- [Configuration](https://github.com/soocify/soocify-oss/blob/main/docs/configuration.md): every environment variable, connecting each social network
+- [MCP server](https://github.com/soocify/soocify-oss/blob/main/docs/mcp.md): connect Claude, ChatGPT, Cursor or any MCP client; scopes and tool reference
+- [Architecture](https://github.com/soocify/soocify-oss/blob/main/docs/architecture.md): modules, live updates, background jobs
+- [Development](https://github.com/soocify/soocify-oss/blob/main/docs/development.md): local setup, tests, migrations
+
+## For contributors and coding agents
+
+- [AGENTS.md](https://github.com/soocify/soocify-oss/blob/main/AGENTS.md): layout, commands, conventions, how to add features
+- [CONTRIBUTING.md](https://github.com/soocify/soocify-oss/blob/main/CONTRIBUTING.md): pull request rules and required checks
+- [Backend structure](https://github.com/soocify/soocify-oss/blob/main/backend/STRUCTURE.md): Rust crate and module layout
+
+## Optional
+
+- [Security policy](https://github.com/soocify/soocify-oss/blob/main/SECURITY.md)
+- [Licence](https://github.com/soocify/soocify-oss/blob/main/LICENSE)

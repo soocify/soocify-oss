@@ -1,0 +1,45 @@
+# Publishes docs/wiki/ to the GitHub wiki whenever it changes on main, so wiki
+# pages are reviewed in pull requests like code. Direct wiki edits are overwritten.
+#
+# The wiki must exist first: create any page once in the Wiki tab.
+name: Wiki sync
+
+on:
+  push:
+    branches: [main]
+    paths: ['docs/wiki/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wiki-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Publish docs/wiki to the wiki
+    if: github.repository == 'soocify/soocify-oss'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Clone the wiki
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.wiki.git" wiki
+
+      - name: Copy pages and push
+        run: |
+          rsync -a --delete --exclude '.git' --exclude 'README.md' docs/wiki/ wiki/
+          cd wiki
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Wiki already up to date."
+            exit 0
+          fi
+          git commit -m "Sync wiki from ${GITHUB_SHA::7}"
+          git push

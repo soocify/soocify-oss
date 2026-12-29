@@ -1,0 +1,23 @@
+// Ready-to-code environment for GitHub Codespaces, VS Code Dev Containers and
+// cloud coding agents: Rust 1.88, Node 22 + Yarn, ffmpeg, and Postgres 16.
+{
+  "name": "Soocify",
+  "dockerComposeFile": "docker-compose.yml",
+  "service": "dev",
+  "workspaceFolder": "/workspaces/soocify",
+  "features": {
+    "ghcr.io/devcontainers/features/rust:1": { "version": "1.88", "profile": "default" },
+    "ghcr.io/devcontainers/features/node:1": { "version": "22" }
+  },
+  "forwardPorts": [3000, 3001],
+  "portsAttributes": {
+    "3000": { "label": "Web app" },
+    "3001": { "label": "API (Swagger at /api/docs)" }
+  },
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+  "customizations": {
+    "vscode": {
+      "extensions": ["rust-lang.rust-analyzer", "dbaeumer.vscode-eslint", "bradlc.vscode-tailwindcss", "ms-playwright.playwright"]
+    }
+  }
+}
