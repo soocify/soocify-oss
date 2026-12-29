@@ -37,7 +37,7 @@ rand = "0.9"
 hex = "0.4"
 sha2 = "0.10"
 hmac = "0.12"
-base64 = "0.22"
+base64 = "0.23"
 aes-gcm = "0.10"
 
 # Email (async SMTP over rustls + IMAP over tokio-rustls)
