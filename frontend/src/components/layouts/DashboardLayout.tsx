@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, Fragment, useCallback, useMemo, Suspense } from 'react';
 import { AccountType, OrganizationMembership } from '@/types/auth';
+import { eeRoutes } from '@/ee-slots';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import {
   Avatar,
@@ -433,10 +434,12 @@ export default function DashboardLayout({ children, sidebar }: DashboardLayoutPr
   );
   const { openHelp } = useHelp();
 
-  // Trial countdowns and upgrade prompts are billing matters: only someone who
-  // could actually act on them should see them. Everyone else — a creator on a
-  // free plan included — gets a dashboard without the nag.
-  const canSeeBilling = hasPermission('billing', 'read') || hasPermission('billing', 'manage');
+  // Trial countdowns and upgrade prompts are billing matters: only show them
+  // when a billing extension route is registered AND the member has permission.
+  // Plain OSS builds have no billing module, so this is always false in OSS.
+  const hasBillingModule = eeRoutes.some((slot) => slot.path === '/billing');
+  const canSeeBilling =
+    hasBillingModule && (hasPermission('billing', 'read') || hasPermission('billing', 'manage'));
 
   // Hiding a menu entry does not close the page — it is still one typed URL
   // away. Anything the sidebar can point at is guarded here against the same
