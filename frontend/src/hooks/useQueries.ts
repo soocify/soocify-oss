@@ -103,7 +103,10 @@ export function usePosts(params?: { status?: string; clientId?: string }) {
     queryKey: queryKeys.posts(params?.status, params?.clientId),
     queryFn: async () => {
       const response = await api.getPosts(params);
-      return response.data;
+      const payload = response.data;
+      if (Array.isArray(payload)) return payload;
+      if (Array.isArray(payload?.posts)) return payload.posts;
+      return [];
     },
     // Refreshed when anyone in the workspace changes a post (`org:changed` posts),
     // not on a timer or on every return to the tab.

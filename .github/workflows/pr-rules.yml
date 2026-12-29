@@ -41,6 +41,7 @@ jobs:
 
   description:
     name: PR description is complete
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
       - name: Check template sections and checklist
