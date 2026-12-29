@@ -19,4 +19,4 @@ Security fixes go into the latest release on `main`.
 - Generate unique `JWT_SECRET`, `JWT_REFRESH_SECRET` and `ENCRYPTION_KEY` values;
   never reuse the examples.
 - Serve the app and API over HTTPS.
-- Keep Postgres and Redis off the public internet.
+- Keep Postgres off the public internet.

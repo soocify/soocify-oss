@@ -33,7 +33,7 @@ Open Swagger UI at `http://localhost:3001/api/docs` and health check at `http://
 ## Porting Roadmap
 
 - [x] **Workspace & Architecture** (`crates/{core,server,cli}`, `CoreExtension` hook point, per-feature folders with `mod/handlers/service/repo/dto/model`)
-- [x] **Phase 1 — Core Foundation** (`system`, `auth`, `bootstrap`, `account-types`, `branding`, `organizations`, `users`, `permissions` & `roles`, Socket.IO realtime)
+- [x] **Phase 1 — Core Foundation** (`system`, `auth`, `bootstrap`, `account-types`, `organizations`, `users`, `permissions` & `roles`, Socket.IO realtime)
 - [x] **Phase 2 — Content & Publishing** (`clients`, `social-accounts`, `social-sets`, `posts` & approvals & content plans, `content-categories`, `links` + `/s/{code}`, `media`)
 - [x] **Phase 3 — Unified Inbox, Leads & Multi-Provider Email OAuth** (`inbox`, `inbox-leads`, `inbox-email` with Microsoft, Google, Zoho multi-DC & Yahoo OAuth)
 - [x] **Phase 4 — Analytics, Competitors & Notifications** (`analytics`, `competitors`, `notifications` including `aiAssistantReplies` & `pushAiAssistantReply`)

@@ -66,8 +66,10 @@ docker compose exec backend soocify-cli migrate  # create the tables
 docker compose exec backend soocify-cli seed     # roles, permissions, menu
 ```
 
-Open **http://localhost:3000/register**, create your workspace, then connect your
-channels from **Social accounts**. Each network needs its own developer app; see
+Open **http://localhost:3000/login**, sign in with the seeded admin account
+(`ADMIN_EMAIL` / `ADMIN_PASSWORD` from `backend/.env`, defaulting to
+`admin@soocify.local` / `ChangeMe123!`), then connect your channels from
+**Social accounts**. Each network needs its own developer app; see
 [Configuration](docs/configuration.md#connecting-social-networks).
 
 Prefer running without Docker, or deploying for real? See [Self-hosting](docs/self-hosting.md).
