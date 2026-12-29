@@ -1,5 +1,7 @@
 'use client';
 
+import { getApiUrl } from '@/lib/server';
+
 
 // frontend/src/app/clients/[clientId]/page.tsx
 import React, { useState, useEffect } from 'react';
@@ -250,7 +252,7 @@ export default function ClientDetailPage() {
     setBillingLoading(true);
     try {
       const clientId = params.clientId as string;
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'https://dev.soocify.com/api/v1';
+      const apiUrl = getApiUrl();
       const token = localStorage.getItem('socify_access_token');
       const headers = {
         'Authorization': `Bearer ${token}`,
@@ -293,7 +295,7 @@ export default function ClientDetailPage() {
   const handleCreateInvoice = async () => {
     try {
       const clientId = params.clientId as string;
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'https://dev.soocify.com/api/v1';
+      const apiUrl = getApiUrl();
       const token = localStorage.getItem('socify_access_token');
 
       const response = await fetch(`${apiUrl}/clients/${clientId}/billing/invoices`, {
@@ -333,7 +335,7 @@ export default function ClientDetailPage() {
 
   const handleUpdateInvoiceStatus = async (invoiceId: string, status: string) => {
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'https://dev.soocify.com/api/v1';
+      const apiUrl = getApiUrl();
       const token = localStorage.getItem('socify_access_token');
 
       const response = await fetch(`${apiUrl}/clients/${params.clientId}/billing/invoices/${invoiceId}/status`, {
@@ -407,7 +409,7 @@ export default function ClientDetailPage() {
   const handleSaveBillingSettings = async () => {
     try {
       const clientId = params.clientId as string;
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'https://dev.soocify.com/api/v1';
+      const apiUrl = getApiUrl();
       const token = localStorage.getItem('socify_access_token');
 
       const response = await fetch(`${apiUrl}/clients/${clientId}/billing/settings`, {
@@ -601,7 +603,7 @@ export default function ClientDetailPage() {
     try {
       console.log('Syncing all accounts for client...');
 
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'https://dev.soocify.com/api/v1';
+      const apiUrl = getApiUrl();
       const token = localStorage.getItem('socify_access_token');
 
       const response = await fetch(`${apiUrl}/social-accounts/sync/organization/${params.clientId}`, {

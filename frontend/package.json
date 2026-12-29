@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "next dev --turbopack",
     "build": "next build",
+    "build:app": "cross-env SOOCIFY_APP_BUILD=1 next build",
     "start": "next start",
     "lint": "eslint src",
     "type-check": "tsc --noEmit",
