@@ -1,0 +1,8 @@
+name: "Soocify CodeQL Configuration"
+
+# Keep all security-and-quality queries for JS/TS, Rust, and GitHub Actions,
+# excluding only the known CodeQL Rust false positive where `serde_json` JSON
+# parsing is flagged as arbitrary code-execution deserialization.
+query-filters:
+  - exclude:
+      id: rust/unsafe-deserialization
