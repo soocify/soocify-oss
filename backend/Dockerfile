@@ -24,14 +24,22 @@ RUN touch crates/core/src/lib.rs crates/server/src/main.rs crates/cli/src/main.r
 FROM debian:bookworm-slim AS runtime
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ca-certificates libssl3 curl ffmpeg \
-  && rm -rf /var/lib/apt/lists/*
+  && rm -rf /var/lib/apt/lists/* \
+  && useradd --system --uid 10001 --create-home soocify \
+  && mkdir -p /app/uploads \
+  && chown -R soocify:soocify /app
 
 WORKDIR /app
 COPY --from=builder /app/target/release/soocify-server /usr/local/bin/soocify-server
 COPY --from=builder /app/target/release/soocify-cli /usr/local/bin/soocify-cli
 
+USER soocify
+
 EXPOSE 3001
 ENV PORT=3001
 ENV NODE_ENV=production
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD curl -fsS http://127.0.0.1:3001/api/v1/system/health || exit 1
 
 CMD ["soocify-server"]

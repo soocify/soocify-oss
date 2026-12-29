@@ -3,32 +3,38 @@
 ## Setup
 
 ```bash
-# Postgres 16 and Redis 7, e.g.:
+# Postgres 16 (no Redis needed), e.g.:
 docker run -d --name soocify-pg -e POSTGRES_USER=soocify -e POSTGRES_PASSWORD=soocify \
   -e POSTGRES_DB=soocify -p 5432:5432 postgres:16-alpine
-docker run -d --name soocify-redis -p 6379:6379 redis:7-alpine
 
 cd backend
-cp .env.example .env            # DB_*, REDIS_*, JWT_*, ENCRYPTION_KEY
-yarn install
-npm run migration:run && npm run seed:defaults
-npm run start:dev               # http://localhost:3001, Swagger at /api/docs
+cp .env.example .env            # DB_*, JWT_*, ENCRYPTION_KEY, ADMIN_*
+cargo run -p soocify-cli -- migrate
+cargo run -p soocify-cli -- seed
+cargo run -p soocify-server     # http://localhost:3001, Swagger at /api/docs
 
 cd ../frontend
 cp .env.example .env.local
-yarn install
+yarn install --frozen-lockfile
 yarn dev                        # http://localhost:3000
 ```
 
 ## Checks (the same ones CI runs)
 
-| | Backend | Frontend |
+Run everything locally in one command before opening a PR:
+
+```bash
+./scripts/test-all.sh           # offline Rust + Frontend + Governance + Leak checks
+./scripts/test-all.sh --live-db # also runs migrate/seed idempotency + live Postgres api_e2e
+```
+
+| Check | Backend (Rust 1.88) | Frontend (Node 22 + Yarn) |
 |---|---|---|
-| Lint | `yarn lint` | `yarn lint` |
-| Types | `npx tsc --noEmit` | `npx tsc --noEmit` |
-| Unit tests | `npx jest src` | none |
-| End-to-end | `npm run test:e2e` (see [backend/test/README.md](../backend/test/README.md)) | `yarn test:e2e` (Playwright; needs the API and app running) |
-| Build | `yarn build` | `yarn build` |
+| Format / Lint | `cargo fmt --all -- --check` & `cargo clippy --workspace --all-targets -- -D warnings` | `yarn lint` |
+| Types | checked by `cargo clippy` | `npx tsc --noEmit -p tsconfig.json` |
+| Unit & integration | `cargo test --workspace --locked` | `yarn test` (Vitest + Node 22 tests) |
+| Live API / Browser E2E | `cargo test --workspace --test api_e2e -- --ignored --test-threads=1` | `yarn test:e2e` (Playwright; needs API & web running) |
+| Build | `cargo build --release --locked` | `yarn build` |
 
 Browser tests read `E2E_BASE_URL` (default `http://localhost:3000`) and
 `E2E_API_URL` (default `http://localhost:3001/api/v1`). The first run needs
@@ -36,22 +42,23 @@ Browser tests read `E2E_BASE_URL` (default `http://localhost:3000`) and
 
 ## Database changes
 
+Add a new numbered SQL file in `backend/migrations/` (for example `0009_add_something.sql`)
+and run:
+
 ```bash
 cd backend
-npm run migration:generate -- src/database/migrations/AddSomething   # from entity changes
-npm run migration:run
-npm run migration:revert                                              # undo the last one
+cargo run -p soocify-cli -- migrate
 ```
 
-Never edit a migration that has been merged. Add a new one instead.
+Never edit or delete a migration that has been merged — CI enforces migration immutability.
 
 ## Conventions
 
 - Commits and PR titles follow [Conventional Commits](https://www.conventionalcommits.org)
   (`feat(inbox): …`, `fix(posts): …`).
 - UI uses Tailwind and `@/components/ui`. Don't add another component library.
-- Every new endpoint needs a permission (`@RequirePermissions`), and every new MCP tool needs a
-  scope.
+- Every new protected endpoint checks `AuthUser` + permissions, and every new MCP tool
+  enforces a scope.
 - Comments explain **why**, not what.
 
 See [CONTRIBUTING.md](../CONTRIBUTING.md) for the pull request process.

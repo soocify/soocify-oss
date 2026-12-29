@@ -13,18 +13,18 @@ stays hidden.
 | `API_URL` | Public URL of the API, e.g. `https://api.example.com` |
 | `FRONTEND_URL` | Public URL of the web app, used in emails and redirects |
 | `CORS_ORIGINS` | Comma-separated origins allowed to call the API |
-| `DB_HOST` `DB_PORT` `DB_USERNAME` `DB_PASSWORD` `DB_NAME` | Postgres |
-| `REDIS_HOST` `REDIS_PORT` `REDIS_PASSWORD` | Redis |
+| `DB_HOST` `DB_PORT` `DB_USERNAME` `DB_PASSWORD` `DB_NAME` (or `DATABASE_URL`) | Postgres 16 |
 | `JWT_SECRET` `JWT_REFRESH_SECRET` | Signing keys for sessions |
-| `ENCRYPTION_KEY` | 64 hex characters; encrypts stored channel tokens. Never change it once set |
+| `ENCRYPTION_KEY` | 64 hex characters; encrypts stored channel tokens and AI provider keys. Never change it once set |
+| `WORKSPACE_NAME` `WORKSPACE_TYPE` `ADMIN_EMAIL` `ADMIN_PASSWORD` | Initial self-hosted workspace & admin user created by `soocify-cli seed` |
 
 ## Optional groups
 
 | Group | Variables | Enables |
 |---|---|---|
-| Email | `MAIL_*` | Invitations, password reset, verification |
-| Media storage | `R2_*` (any S3-compatible service), `STORAGE_LIMIT_GB` | Uploads and the media library; optional per-workspace cap (unset = unlimited) |
-| AI | `OPENAI_API_KEY`, `GEMINI_API_KEY`, `GEMINI_*_MODEL` | AI Studio, captions, images, video, AI inbox replies |
+| Email | `SMTP_*` | Invitations, password reset, notifications |
+| Media storage | `R2_*` or `S3_*`, `LOCAL_UPLOADS_DIR`, `STORAGE_LIMIT_GB` | Uploads and the media library (set `STORAGE_LIMIT_GB=0` for unlimited) |
+| AI | `OPENAI_API_KEY`, `GEMINI_API_KEY`, `ANTHROPIC_API_KEY` (or **Settings → AI Providers**) | AI Studio, AI Chat, captions, and Inbox AI replies |
 | Meta | `FACEBOOK_*`, `INSTAGRAM_*`, `THREADS_*`, `WHATSAPP_*`, `META_WEBHOOK_VERIFY_TOKEN` | Facebook, Instagram, Threads, WhatsApp |
 | Google | `GOOGLE_*`, `YOUTUBE_API_KEY` | YouTube, Google Business, Google sign-in |
 | X | `TWITTER_*`, `X_*` | X (Twitter) publishing and webhooks |

@@ -1,27 +1,28 @@
 # Self-hosting
 
-Soocify needs **Postgres 16**, **Redis 7**, the **API** (NestJS, port 3001) and the
-**web app** (Next.js, port 3000). Media goes to any S3-compatible bucket.
+Soocify needs **Postgres 16**, the **Rust API** (`soocify-server`, port 3001) and the
+**web app** (Next.js, port 3000). No Redis is required. Media goes to any S3-compatible
+bucket (Cloudflare R2, MinIO, AWS S3) or local disk.
 
 ## Option A: Docker Compose
 
 ```bash
-git clone <this repo> soocify && cd soocify
-cp backend/.env.example backend/.env       # fill in the "Required" block
+git clone https://github.com/soocify/soocify-oss.git soocify && cd soocify
+cp backend/.env.example backend/.env       # fill in DB_*, JWT_*, ENCRYPTION_KEY, ADMIN_*
 docker compose --env-file backend/.env up -d --build
 ```
 
-Create the tables and default roles. Run this from your machine against the Postgres
-port that Compose publishes; do it once, and again after every upgrade:
+Apply migrations and seed the initial workspace & admin user (idempotent — safe to re-run
+after every upgrade):
 
 ```bash
-cd backend && npm install
-DB_HOST=localhost npm run migration:run
-DB_HOST=localhost npm run seed:defaults
+docker compose --env-file backend/.env exec backend soocify-cli migrate
+docker compose --env-file backend/.env exec backend soocify-cli seed
 ```
 
-Open http://localhost:3000/register and create your account. The first account
-owns its workspace, and everyone else joins by invitation from **Users**.
+Open `http://localhost:3000/login` and sign in with the `ADMIN_EMAIL` and `ADMIN_PASSWORD`
+you configured in `backend/.env` (defaults: `admin@soocify.local` / `ChangeMe123!`).
+Teammates join by invitation from **Users**.
 
 `--env-file backend/.env` gives Compose the database password. The web app's
 `NEXT_PUBLIC_*` values are compiled in at build time. To use a real domain, set
@@ -30,36 +31,36 @@ owns its workspace, and everyone else joins by invitation from **Users**.
 ## Option B: Without Docker
 
 ```bash
-# API
+# API (Rust 1.88+)
 cd backend
-npm install
-npm run migration:run && npm run seed:defaults
-npm run build && npm run start:prod          # node dist/src/main.js
+cp .env.example .env
+cargo run --release -p soocify-cli -- migrate
+cargo run --release -p soocify-cli -- seed
+cargo run --release -p soocify-server        # port 3001
 
-# Web app
+# Web app (Node 22 + Yarn)
 cd ../frontend
 cp .env.example .env.local                   # NEXT_PUBLIC_API_URL etc.
-npm install && npm run build && npm start    # port 3000
+yarn install --frozen-lockfile && yarn build && yarn start   # port 3000
 ```
 
-Run both under a process manager (systemd, pm2) or as containers.
+Run both under a process manager (systemd) or as containers.
 
 ## Production checklist
 
 - **HTTPS** in front of both apps (Caddy, nginx, Traefik or a load balancer). Social
   networks only redirect to HTTPS callback URLs, and browser-based MCP connectors need
   HTTPS too.
-- **WebSockets:** proxy `Upgrade` headers to the API (`/socket.io/`), so that live
-  updates work.
+- **WebSockets:** proxy `Upgrade` headers to the API (`/socket.io/`), so live updates work.
 - `API_URL`, `FRONTEND_URL` and `CORS_ORIGINS` set to the public URLs.
 - `JWT_SECRET`, `JWT_REFRESH_SECRET` and `ENCRYPTION_KEY` set to long random values
   (`openssl rand -hex 32`). **Never change `ENCRYPTION_KEY` afterwards**: it encrypts
-  the stored social-network tokens, so changing it means every channel must reconnect.
-- SMTP configured, for invitations, password resets and email verification.
-- An S3-compatible bucket with a public URL (`R2_*`) for media.
-- Postgres backups. Redis holds only queues and caches.
+  stored social-network OAuth tokens and AI provider keys at rest.
+- SMTP configured (`SMTP_*`) for invitations, password resets, and notifications.
+- An S3-compatible bucket with a public URL (`R2_*` or `S3_*`) for media.
+- Regular Postgres backups.
 - `NEXT_PUBLIC_PRIVACY_URL` and `NEXT_PUBLIC_TERMS_URL` pointing to your own policies.
-  Meta, Google and TikTok require them before they approve your apps.
+  Meta, Google, and TikTok require them before approving your apps.
 
 ## Example Caddyfile
 
@@ -78,14 +79,14 @@ api.example.com {
 ```bash
 git pull
 docker compose --env-file backend/.env up -d --build
-cd backend && DB_HOST=localhost npm run migration:run
+docker compose --env-file backend/.env exec backend soocify-cli migrate
 ```
 
-Migrations run one transaction each, and only the new ones are applied.
+Migrations run one transaction each, and only new numbered `.sql` files are applied.
 
 ## Background work
 
-The API process itself runs the schedulers: publishing scheduled posts, refreshing
-tokens, syncing analytics, and the inbox polling and webhook backstop. It needs no
-separate worker. Run **one** API instance, or make sure only one runs the
-schedulers.
+`soocify-server` runs its background schedulers in-process using Postgres advisory locks
+(publishing scheduled posts, refreshing tokens, syncing analytics, polling inboxes,
+processing RSS feeds and queues). On multi-replica deployments, advisory locks prevent
+duplicate runs, or you can set `DISABLE_BACKGROUND_JOBS=true` on web-only replicas.
