@@ -1276,13 +1276,23 @@ async fn call_ai_text_provider(
                 .ok_or_else(|| "OpenAI returned an empty completion".to_string())
         }
         AiProviderKind::Gemini => {
+            if provider.model.is_empty()
+                || provider.model.len() > 128
+                || !provider
+                    .model
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+            {
+                return Err("Invalid Gemini model name".to_string());
+            }
             let url = format!(
-                "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent?key={}",
-                provider.model, provider.api_key
+                "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent",
+                provider.model
             );
 
             let resp = client
                 .post(&url)
+                .header("x-goog-api-key", &provider.api_key)
                 .json(&json!({
                     "systemInstruction": {
                         "parts": [{ "text": system_prompt }]

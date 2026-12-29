@@ -50,6 +50,10 @@ describe('sanitizeHtml (SSR / Node path)', () => {
     assert.equal(sanitizeHtml(safeParagraph), safeParagraph);
 
     const safeLink = '<a href="https://soocify.com">Soocify</a>';
-    assert.equal(sanitizeHtml(safeLink), safeLink);
+    assert.equal(sanitizeHtml(safeLink), '<a href="https://soocify.com/">Soocify</a>');
+  });
+
+  it('strips nested multi-character script payloads', () => {
+    assert.equal(sanitizeHtml('<scr<script>ipt>alert(1)</scr</script>ipt>'), '');
   });
 });
