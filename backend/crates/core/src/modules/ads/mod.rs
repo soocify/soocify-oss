@@ -5,17 +5,9 @@ use axum::{
 
 use crate::state::AppState;
 
-pub mod dto;
-pub mod handlers;
 pub mod meta;
-pub mod model;
 pub mod networks;
-pub mod repo;
-pub mod service;
-
-pub use dto::*;
-pub use model::*;
-pub use service::*;
+pub mod overview;
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -66,13 +58,19 @@ pub fn router() -> Router<AppState> {
             get(networks::handlers::get_settings).patch(networks::handlers::update_settings),
         )
         .route("/ads/actions", get(networks::handlers::list_actions))
-        // Meta, on the workspace's Facebook connection (see meta/).
+        // Meta, on the workspace's Facebook connection (see meta.rs); same routes
+        // as soocify-backend.
         .route("/ads/targeting/search", get(meta::search_targeting))
+        .route("/ads/accounts", get(meta::list_accounts))
         .route(
             "/ads/accounts/{account_id}/audiences",
             get(meta::list_audiences),
         )
         .route("/ads/accounts/{account_id}/pixels", get(meta::list_pixels))
+        .route(
+            "/ads/campaigns",
+            get(meta::list_campaigns).post(meta::create_meta_campaign),
+        )
         .route(
             "/ads/campaigns/{id}/launch",
             post(meta::launch_meta_campaign),
@@ -87,18 +85,6 @@ pub fn router() -> Router<AppState> {
         )
         .route("/ads/insights/{id}", get(meta::get_meta_insights))
         .route("/ads/boost", post(meta::boost_post))
-        .route("/ads/overview", get(handlers::overview))
-        .route(
-            "/ads/accounts",
-            get(meta::list_accounts).post(handlers::create_account),
-        )
-        .route("/ads/accounts/{id}", delete(handlers::delete_account))
-        .route(
-            "/ads/campaigns",
-            get(meta::list_campaigns).post(meta::create_meta_campaign),
-        )
-        .route(
-            "/ads/campaigns/{id}",
-            patch(handlers::update_campaign).delete(handlers::delete_campaign),
-        )
+        // Every platform at once.
+        .route("/ads/overview", get(overview::overview))
 }

@@ -516,6 +516,27 @@ pub(crate) async fn spend_in(
     Ok((committed, month))
 }
 
+/// The Facebook login's token and ad accounts, or `None` if Facebook is not connected.
+pub(crate) async fn connection(
+    state: &AppState,
+    organization_id: Uuid,
+) -> Option<AppResult<(String, Vec<MetaAdAccount>)>> {
+    let fb = match load_facebook_account(state, organization_id, None).await {
+        Ok(fb) => fb,
+        // "Connect a Facebook Page first": not connected, not an error.
+        Err(AppError::BadRequest(_)) => return None,
+        Err(e) => return Some(Err(e)),
+    };
+    Some(
+        async {
+            let http = http()?;
+            let accounts = fetch_ad_accounts(&http, &fb.ads_token).await?;
+            Ok((fb.ads_token, accounts))
+        }
+        .await,
+    )
+}
+
 /// `GET /ads/accounts`: ad accounts this workspace can spend from.
 pub async fn list_accounts(
     auth: AuthUser,
