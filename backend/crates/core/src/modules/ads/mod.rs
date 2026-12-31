@@ -7,6 +7,7 @@ use crate::state::AppState;
 
 pub mod dto;
 pub mod handlers;
+pub mod meta;
 pub mod model;
 pub mod networks;
 pub mod repo;
@@ -68,12 +69,12 @@ pub fn router() -> Router<AppState> {
         .route("/ads/overview", get(handlers::overview))
         .route(
             "/ads/accounts",
-            get(handlers::list_accounts).post(handlers::create_account),
+            get(meta::list_accounts).post(handlers::create_account),
         )
         .route("/ads/accounts/{id}", delete(handlers::delete_account))
         .route(
             "/ads/campaigns",
-            get(handlers::list_campaigns).post(handlers::create_campaign),
+            get(meta::list_campaigns).post(handlers::create_campaign),
         )
         .route(
             "/ads/campaigns/{id}",
