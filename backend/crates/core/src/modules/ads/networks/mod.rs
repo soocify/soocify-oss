@@ -1,4 +1,4 @@
-//! Ad networks with their own sign-in: LinkedIn (TikTok, Google, Pinterest and
+//! Ad networks with their own sign-in: LinkedIn and TikTok (Google, Pinterest and
 //! Snapchat would follow the same shape; Meta is in `../meta`, on the Facebook
 //! connection). Mirrors soocify-backend's `AdNetworksService` and
 //! `AdPlatformProvider`, so the same frontend works against either backend:
@@ -24,6 +24,7 @@ pub mod limits;
 pub mod linkedin;
 pub mod repo;
 pub mod service;
+pub mod tiktok;
 
 use chrono::{Datelike, Duration, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
@@ -177,15 +178,17 @@ pub struct AdCampaignInput {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Network {
     LinkedIn,
+    TikTok,
 }
 
 /// The platforms this backend can connect, in display order.
-pub const NETWORKS: &[Network] = &[Network::LinkedIn];
+pub const NETWORKS: &[Network] = &[Network::TikTok, Network::LinkedIn];
 
 impl Network {
     pub fn parse(raw: &str) -> AppResult<Self> {
         match raw.trim().to_ascii_lowercase().as_str() {
             "linkedin" => Ok(Self::LinkedIn),
+            "tiktok" => Ok(Self::TikTok),
             other => Err(AppError::bad_request(format!(
                 "Unknown or unsupported ad platform \"{other}\". Supported here: {}.",
                 NETWORKS
@@ -200,30 +203,35 @@ impl Network {
     pub fn key(self) -> &'static str {
         match self {
             Self::LinkedIn => "linkedin",
+            Self::TikTok => "tiktok",
         }
     }
 
     pub fn display_name(self) -> &'static str {
         match self {
             Self::LinkedIn => "LinkedIn Ads",
+            Self::TikTok => "TikTok Ads",
         }
     }
 
     pub fn required_env(self) -> &'static [&'static str] {
         match self {
             Self::LinkedIn => linkedin::REQUIRED_ENV,
+            Self::TikTok => tiktok::REQUIRED_ENV,
         }
     }
 
     pub fn is_configured(self) -> bool {
         match self {
             Self::LinkedIn => linkedin::is_configured(),
+            Self::TikTok => tiktok::is_configured(),
         }
     }
 
     pub fn authorize_url(self, state: &str, redirect_uri: &str) -> String {
         match self {
             Self::LinkedIn => linkedin::authorize_url(state, redirect_uri),
+            Self::TikTok => tiktok::authorize_url(state, redirect_uri),
         }
     }
 
@@ -235,6 +243,7 @@ impl Network {
     ) -> AppResult<AdTokens> {
         match self {
             Self::LinkedIn => linkedin::exchange_code(http, code, redirect_uri).await,
+            Self::TikTok => tiktok::exchange_code(http, code).await,
         }
     }
 
@@ -246,6 +255,7 @@ impl Network {
     ) -> AppResult<Option<AdTokens>> {
         match self {
             Self::LinkedIn => linkedin::refresh(http, refresh_token).await.map(Some),
+            Self::TikTok => Ok(None),
         }
     }
 
@@ -256,6 +266,7 @@ impl Network {
     ) -> AppResult<Vec<AdAccountRow>> {
         match self {
             Self::LinkedIn => linkedin::list_accounts(http, ctx).await,
+            Self::TikTok => tiktok::list_accounts(http, ctx).await,
         }
     }
 
@@ -268,6 +279,7 @@ impl Network {
     ) -> AppResult<Vec<AdCampaignRow>> {
         match self {
             Self::LinkedIn => linkedin::list_campaigns(http, ctx, account_id, range).await,
+            Self::TikTok => tiktok::list_campaigns(http, ctx, account_id, range).await,
         }
     }
 
@@ -280,6 +292,7 @@ impl Network {
     ) -> AppResult<AdCampaignState> {
         match self {
             Self::LinkedIn => linkedin::campaign_state(http, ctx, account_id, campaign_id).await,
+            Self::TikTok => tiktok::campaign_state(http, ctx, account_id, campaign_id).await,
         }
     }
 
@@ -292,6 +305,7 @@ impl Network {
     ) -> AppResult<String> {
         match self {
             Self::LinkedIn => linkedin::create_campaign(http, ctx, input, currency).await,
+            Self::TikTok => tiktok::create_campaign(http, ctx, input).await,
         }
     }
 
@@ -307,6 +321,7 @@ impl Network {
             Self::LinkedIn => {
                 linkedin::set_status(http, ctx, account_id, campaign_id, active).await
             }
+            Self::TikTok => tiktok::set_status(http, ctx, account_id, campaign_id, active).await,
         }
     }
 
@@ -324,6 +339,9 @@ impl Network {
                 linkedin::set_daily_budget(http, ctx, account_id, campaign_id, amount, currency)
                     .await
             }
+            Self::TikTok => {
+                tiktok::set_daily_budget(http, ctx, account_id, campaign_id, amount).await
+            }
         }
     }
 
@@ -336,6 +354,7 @@ impl Network {
     ) -> AppResult<f64> {
         match self {
             Self::LinkedIn => linkedin::committed_daily(http, ctx, account_id).await,
+            Self::TikTok => tiktok::committed_daily(http, ctx, account_id).await,
         }
     }
 
@@ -347,6 +366,7 @@ impl Network {
     ) -> AppResult<f64> {
         match self {
             Self::LinkedIn => linkedin::month_to_date_spend(http, ctx, account_id).await,
+            Self::TikTok => tiktok::month_to_date_spend(http, ctx, account_id).await,
         }
     }
 
@@ -355,10 +375,14 @@ impl Network {
         self,
         http: &reqwest::Client,
         ctx: &AdContext,
+        account_id: &str,
         query: &str,
     ) -> AppResult<Option<Vec<LocationRow>>> {
         match self {
             Self::LinkedIn => linkedin::search_locations(http, ctx, query).await.map(Some),
+            Self::TikTok => tiktok::search_locations(http, ctx, account_id, query)
+                .await
+                .map(Some),
         }
     }
 }
@@ -460,6 +484,7 @@ mod tests {
     #[test]
     fn parses_only_ported_networks() {
         assert_eq!(Network::parse("LinkedIn").unwrap(), Network::LinkedIn);
+        assert_eq!(Network::parse("tiktok").unwrap(), Network::TikTok);
         assert!(Network::parse("myspace").is_err());
     }
 }
