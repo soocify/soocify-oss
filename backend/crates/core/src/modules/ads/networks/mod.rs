@@ -19,9 +19,11 @@
 //! limits; pausing and lowering always may. Every attempt is logged with who made it.
 
 pub mod countries;
+pub mod handlers;
 pub mod limits;
 pub mod linkedin;
 pub mod repo;
+pub mod service;
 
 use chrono::{Datelike, Duration, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
