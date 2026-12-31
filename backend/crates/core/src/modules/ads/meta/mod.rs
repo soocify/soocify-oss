@@ -27,8 +27,10 @@ use crate::{
     state::AppState,
 };
 
+mod build;
 mod run;
 
+pub use build::*;
 pub use run::*;
 
 const READ: (&str, &str) = ("analytics", "read");
@@ -47,6 +49,7 @@ fn minor_factor(currency: &str) -> f64 {
 }
 
 struct MetaAccountRow {
+    page_id: String,
     ads_token: String,
 }
 
@@ -78,7 +81,7 @@ async fn load_facebook_account(
         .await?
     };
 
-    let Some((_, access_token, metadata)) = row else {
+    let Some((page_id, access_token, metadata)) = row else {
         return Err(AppError::BadRequest(
             "Connect a Facebook Page first before managing Meta ads.".into(),
         ));
@@ -97,6 +100,7 @@ async fn load_facebook_account(
         .map(crate::crypto::decrypt_token);
 
     Ok(MetaAccountRow {
+        page_id,
         ads_token: user_token.unwrap_or(page_token),
     })
 }
