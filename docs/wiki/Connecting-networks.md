@@ -56,7 +56,8 @@ hourly catch-up, plus one 6 hours back when the API starts, so nothing is missed
   - the Page fields `feed` and `messages`;
   - the Instagram fields `comments` and `messages`;
   - for **WhatsApp**, the `messages` field on the **whatsapp_business_account** object. Without it, no messages arrive.
-- Instagram must be a **Business or Creator** account linked to a Facebook Page.
+- Instagram connects with **Instagram Login** (permissions `instagram_business_basic`, `instagram_business_content_publish`, `instagram_business_manage_comments`, `instagram_business_manage_messages`, `instagram_business_manage_insights`). In the Meta app add the **Instagram** product, open *API setup with Instagram login*, and copy *its* app ID and secret into `INSTAGRAM_APP_ID` / `INSTAGRAM_APP_SECRET`. They differ from the Facebook app ID.
+- Instagram must be a **Business or Creator** account. A Facebook Page is not needed; accounts already linked to a Page you connected can also be added with **Instagram via Facebook**.
 
 ### X (Twitter)
 - Use **OAuth 2.0** in the developer portal, with the app type "Web App" and the callback above.

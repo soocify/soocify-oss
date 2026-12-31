@@ -444,7 +444,7 @@ const ClipBlock = React.memo(function ClipBlock({
   const media = clip.mediaId ? project.media[clip.mediaId] : undefined;
   const width = Math.max(4, clipLength(clip) * pps);
   const colour = CLIP_COLOURS[clip.caption ? 'caption' : clip.kind];
-  const label = clip.kind === 'adjustment' ? clip.label || 'Adjustment' : clip.text ? clip.text.content : media?.name || clip.kind;
+  const label = clip.kind === 'adjustment' ? clip.label || 'Adjustment' : clip.text ? clip.text.content : clip.label || media?.name || clip.kind;
   return (
     <div
       className={cn(

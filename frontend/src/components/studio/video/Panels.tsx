@@ -142,7 +142,7 @@ export function MediaPanel({
         Put a video&apos;s sound on its own audio track (linked)
       </label>
       <p className="text-[11px] text-muted">Drag onto the timeline, or press + to add at the playhead.</p>
-      <div className="grid min-h-0 flex-1 grid-cols-2 content-start gap-2 overflow-y-auto pr-1">
+      <div className="grid min-h-0 flex-1 grid-cols-2 auto-rows-max content-start gap-2 overflow-y-auto pr-1">
         {loading &&
           Array.from({ length: 6 }).map((_, i) => (
             <Skeleton key={i} className="aspect-video w-full" rounded="md" />
@@ -158,14 +158,14 @@ export function MediaPanel({
                 e.dataTransfer.setData('application/x-soocify-media', JSON.stringify(payload));
                 e.dataTransfer.effectAllowed = 'copy';
               }}
-              className="group relative aspect-video cursor-grab overflow-hidden rounded-md border border-border bg-black"
+              className="group relative aspect-video w-full min-w-0 cursor-grab overflow-hidden rounded-md border border-border bg-black"
               title={a.name || ''}
             >
               {kind === 'video' ? (
-                <video src={a.url} muted preload="metadata" className="h-full w-full object-cover" />
+                <video src={a.url} muted preload="metadata" className="absolute inset-0 h-full w-full object-cover" />
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={a.url} alt="" className="h-full w-full object-cover" />
+                <img src={a.url} alt="" className="absolute inset-0 h-full w-full object-cover" />
               )}
               <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/80 px-1.5 pb-1 pt-3 text-[10px] text-white">{a.name}</span>
               <button
@@ -241,7 +241,9 @@ export function AudioPanel({ onAdd, onUpload }: { onAdd: (p: AddPayload) => void
   const [playing, setPlaying] = useState<string | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  const { assets } = useLibrary({ kind: 'audio' });
+  const { assets, reload } = useLibrary({ kind: 'audio' });
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draftName, setDraftName] = useState('');
   const [recording, setRecording] = useState<{ rec: MediaRecorder; started: number } | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const [providers, setProviders] = useState<{ provider: string; label: string; configured: boolean }[]>([]);
@@ -334,8 +336,34 @@ export function AudioPanel({ onAdd, onUpload }: { onAdd: (p: AddPayload) => void
     }
   };
 
-  const Row = ({ id, title, sub, url, mime }: { id: string; title: string; sub?: string; url: string; mime: string | null }) => (
-    <div className="flex items-center gap-2 rounded-md border border-border px-2 py-1.5">
+  const saveRename = async (id: string, currentTitle: string) => {
+    const next = draftName.trim();
+    setEditingId(null);
+    if (!next || next === currentTitle) return;
+    try {
+      await api.updateLibraryAssets({ ids: [id], name: next });
+      reload();
+    } catch (err) {
+      toast.error(errorText(err, 'Could not rename audio.'));
+    }
+  };
+
+  const Row = ({
+    id,
+    title,
+    sub,
+    url,
+    mime,
+    editable,
+  }: {
+    id: string;
+    title: string;
+    sub?: string;
+    url: string;
+    mime: string | null;
+    editable?: boolean;
+  }) => (
+    <div className="group flex items-center gap-2 rounded-md border border-border px-2 py-1.5">
       <button
         type="button"
         aria-label={playing === id ? 'Stop preview' : 'Play preview'}
@@ -344,14 +372,43 @@ export function AudioPanel({ onAdd, onUpload }: { onAdd: (p: AddPayload) => void
       >
         {playing === id ? '■' : '▶'}
       </button>
-      <div
-        className="min-w-0 flex-1 cursor-grab"
-        draggable
-        onDragStart={(e) => e.dataTransfer.setData('application/x-soocify-media', JSON.stringify({ url, name: title, mime: mime || 'audio/mpeg' }))}
-      >
-        <p className="truncate text-[12px] font-medium text-text">{title}</p>
-        {sub && <p className="truncate text-[10px] text-muted">{sub}</p>}
-      </div>
+      {editable && editingId === id ? (
+        <input
+          autoFocus
+          value={draftName}
+          onChange={(e) => setDraftName(e.target.value)}
+          onBlur={() => void saveRename(id, title)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') void saveRename(id, title);
+            else if (e.key === 'Escape') setEditingId(null);
+          }}
+          aria-label="Audio name"
+          className="h-7 min-w-0 flex-1 rounded border border-brand bg-surface-muted px-1.5 text-[12px] text-text outline-none"
+        />
+      ) : (
+        <div
+          className="min-w-0 flex-1 cursor-grab"
+          draggable
+          onDragStart={(e) => e.dataTransfer.setData('application/x-soocify-media', JSON.stringify({ url, name: title, mime: mime || 'audio/mpeg' }))}
+        >
+          <p className="truncate text-[12px] font-medium text-text">{title}</p>
+          {sub && <p className="truncate text-[10px] text-muted">{sub}</p>}
+        </div>
+      )}
+      {editable && editingId !== id && (
+        <button
+          type="button"
+          title="Rename audio"
+          aria-label={`Rename ${title}`}
+          onClick={() => {
+            setEditingId(id);
+            setDraftName(title);
+          }}
+          className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-[12px] text-muted opacity-0 transition hover:bg-surface-muted hover:text-text group-hover:opacity-100 focus:opacity-100"
+        >
+          ✎
+        </button>
+      )}
       <button
         type="button"
         aria-label={`Add ${title}`}
@@ -474,7 +531,7 @@ export function AudioPanel({ onAdd, onUpload }: { onAdd: (p: AddPayload) => void
           <section className="space-y-1.5">
             <h4 className="text-[11px] font-semibold uppercase tracking-wide text-muted">Your audio</h4>
             {assets.map((a) => (
-              <Row key={a.id} id={a.id} title={a.name || 'Audio'} url={a.url} mime={a.mimeType} />
+              <Row key={a.id} id={a.id} title={a.name || 'Audio'} url={a.url} mime={a.mimeType} editable />
             ))}
           </section>
         )}

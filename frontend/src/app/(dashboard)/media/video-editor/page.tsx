@@ -4,7 +4,7 @@ import React, { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Loading } from '@/components/ui';
 import { VideoEditorApp } from '@/components/studio/video/VideoEditorApp';
-import { FORMATS, Project, loadProject, newProject, saveProject } from '@/components/studio/video/model';
+import { FORMATS, Project, clampVideoDimension, loadProject, newProject, saveProject } from '@/components/studio/video/model';
 import { safeExternalUrl } from '@/utils/safeUrl';
 
 function EditorPage() {
@@ -19,7 +19,12 @@ function EditorPage() {
   useEffect(() => {
     let p = id ? loadProject(id) : null;
     if (!p) {
-      const format = FORMATS.find((f) => f.id === params.get('format')) || FORMATS[0];
+      const rawW = Number(params.get('width'));
+      const rawH = Number(params.get('height'));
+      const format =
+        Number.isFinite(rawW) && Number.isFinite(rawH) && rawW > 0 && rawH > 0
+          ? { width: clampVideoDimension(rawW, 1080), height: clampVideoDimension(rawH, 1080) }
+          : FORMATS.find((f) => f.id === params.get('format')) || FORMATS[0];
       p = newProject(format, add ? addName.replace(/\.[a-z0-9]+$/i, '') : 'Untitled video');
       saveProject(p);
       const next = new URLSearchParams(params.toString());

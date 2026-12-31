@@ -30,7 +30,9 @@ stays hidden.
 | X | `TWITTER_*`, `X_*` | X (Twitter) publishing and webhooks |
 | LinkedIn | `LINKEDIN_*` | Profiles and company pages |
 | Others | `TIKTOK_*`, `PINTEREST_*`, `MASTODON_*`, `BLUESKY_SERVICE_URL`, `DISCORD_*` | Those networks |
-| Ads | `GOOGLE_ADS_*`, `TIKTOK_ADS_*`, `LINKEDIN_ADS_*`, `PINTEREST_ADS_*`, `SNAPCHAT_ADS_*` | Ads beyond Meta (Meta ads use the Facebook app) |
+| Meta Ads | `META_ADS_ENABLED`, `META_ADS_API_VERSION` | Facebook and Instagram ads on the workspace's connected Facebook Page (uses `FACEBOOK_APP_ID`; no separate app): ad accounts, campaigns with results, the campaign builder (targeting, audiences, pixels, image, video or existing-post ads), launch, pause, budgets and boosting a published post, all within the workspace's spend limits. Set `META_ADS_ENABLED=true` only after Meta approves `ads_read` and `ads_management` for your app, then reconnect Facebook. `META_ADS_API_VERSION` defaults to `v23.0`. |
+| TikTok Ads | `TIKTOK_ADS_APP_ID`, `TIKTOK_ADS_SECRET` | TikTok Ads: connect advertiser accounts, see results, build Traffic or Reach video campaigns, launch, pause and change budgets within the workspace's spend limits. Needs a **TikTok for Business** developer app (not the Login Kit app used to post) with Ad account management, Ads management, Reporting and Creative management; advertiser redirect URL `<API_URL>/api/v1/ads/connect/tiktok/callback`. |
+| LinkedIn Ads | `LINKEDIN_ADS_CLIENT_ID`, `LINKEDIN_ADS_CLIENT_SECRET`, `LINKEDIN_ADS_API_VERSION` | LinkedIn Ads: connect ad accounts, see results, build, launch, pause and change budgets within the workspace's spend limits. Needs its own LinkedIn app with only the **Advertising API** product; redirect URL `<API_URL>/api/v1/ads/connect/linkedin/callback`. Google, Pinterest and Snapchat ads are not in this backend yet. |
 | Extras | `SHORT_LINK_BASE_URL`, `UNSPLASH_ACCESS_KEY`, `GIPHY_API_KEY`, `JAMENDO_CLIENT_ID`, `SCRAPER_*`, `FFMPEG_PATH` | Short links, stock media, music, competitor scraping, video tools |
 
 ## Web app (`frontend/.env.local`)

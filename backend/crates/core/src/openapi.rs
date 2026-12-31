@@ -4,7 +4,6 @@ use crate::{
     error::ErrorEnvelope,
     modules::{
         account_types::AccountTypeView,
-        ads::{AdAccountView, AdCampaignView},
         ai::{AiContentProfileView, AiGenerationView, AiTemplateView},
         analytics::{AnalyticsMetrics, AnalyticsTimeseriesPoint},
         auth::{
@@ -116,8 +115,6 @@ use crate::{
         AiContentProfileView,
         AiTemplateView,
         AiGenerationView,
-        AdAccountView,
-        AdCampaignView,
         ApiKeyView,
         WebhookView,
     ))
