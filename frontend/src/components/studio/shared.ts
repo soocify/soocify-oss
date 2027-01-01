@@ -112,27 +112,32 @@ export function downloadBlob(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(href), 2000);
 }
 
-/** Run an AI background removal on a stored image and wait for the result URL. */
+/**
+ * Remove the background from an image entirely in the browser (WebAssembly / ONNX,
+ * zero external API key required) and save the transparent PNG to the Media Library.
+ */
 export async function removeBackground(imageUrl: string, onStatus?: (s: string) => void): Promise<string> {
-  onStatus?.('Sending to background removal…');
-  const res = await api.generateAiContent({
-    modality: 'enhance',
-    enhancement: 'remove_background',
-    prompt: 'Remove the background and keep the main subject on transparency.',
-    sourceImageUrl: imageUrl,
+  onStatus?.('Loading image…');
+  const blobUrl = await safeObjectUrl(imageUrl);
+  const inputBlob = await fetch(blobUrl).then((r) => r.blob());
+
+  onStatus?.('Loading background removal model…');
+  const { removeBackground: runLocal } = await import('@imgly/background-removal');
+  const cutoutBlob = await runLocal(inputBlob, {
+    output: { format: 'image/png', quality: 0.92 },
+    progress: (key: string, current: number, total: number) => {
+      if (total > 0 && key.startsWith('fetch:')) {
+        const pct = Math.min(100, Math.round((current / total) * 100));
+        onStatus?.(`Downloading model (${pct}%)…`);
+      } else {
+        onStatus?.('Removing background…');
+      }
+    },
   });
-  const id = res.data?.id;
-  if (!id) throw new Error('Background removal did not start.');
-  const startedAt = Date.now();
-  while (Date.now() - startedAt < 5 * 60 * 1000) {
-    await new Promise((r) => setTimeout(r, 2000));
-    const poll = await api.getAiGeneration(id);
-    const record = poll.data;
-    if (record?.status === 'succeeded' && record.outputs?.[0]) return record.outputs[0];
-    if (record?.status === 'failed') throw new Error(record.errorMessage || 'Background removal failed.');
-    onStatus?.(record?.status === 'running' ? 'Removing background…' : 'Waiting in queue…');
-  }
-  throw new Error('Background removal is taking too long. Check AI Studio for the result later.');
+
+  onStatus?.('Saving cutout to library…');
+  const baseName = (imageUrl.split('/').pop() || 'image').split('?')[0].replace(/\.[^.]+$/, '');
+  return saveToLibrary(cutoutBlob, `${baseName}-cutout.png`, 'Cutouts');
 }
 
 /** Library files, refetched whenever the filter changes. */

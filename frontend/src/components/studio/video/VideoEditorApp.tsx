@@ -406,8 +406,30 @@ export function VideoEditorApp({ initial, addUrl }: { initial: Project; addUrl?:
   };
 
   return (
-    <div className="fixed inset-0 z-[45] overflow-x-auto bg-[var(--surface-sunken,#0d0e11)] text-text">
-      <div className="flex h-full min-w-[1280px] flex-col">
+    <div className="fixed inset-0 z-[45] bg-[var(--surface-sunken,#0d0e11)] text-text">
+      {/* Desktop-only notice for small viewports */}
+      <div className="flex h-full flex-col items-center justify-center p-6 text-center lg:hidden">
+        <div className="max-w-sm space-y-4 rounded-2xl border border-border bg-surface p-6 shadow-lg">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-brand/15 text-2xl" aria-hidden>
+            🖥️
+          </div>
+          <div className="space-y-1.5">
+            <h2 className="text-base font-semibold text-text">Larger screen required</h2>
+            <p className="text-[13px] text-muted">
+              The video editor is designed for desktop screens (at least 1024px wide). Widen your browser window or
+              switch to a desktop device to continue editing.
+            </p>
+          </div>
+          <Link
+            href="/media?tab=video"
+            className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-surface-muted px-4 text-[13px] font-medium text-text hover:border-brand"
+          >
+            ← Back to Media
+          </Link>
+        </div>
+      </div>
+
+      <div className="hidden h-full flex-col lg:flex">
       {/* Header */}
       <header className="flex h-12 shrink-0 items-center gap-3 border-b border-border bg-surface px-3">
         <Link href="/media?tab=video" className="flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 text-[13px] text-muted hover:bg-surface-muted hover:text-text">
@@ -477,32 +499,35 @@ export function VideoEditorApp({ initial, addUrl }: { initial: Project; addUrl?:
 
         {/* Preview */}
         <main className="flex min-w-[520px] flex-1 flex-col overflow-hidden">
-          <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden p-4">
-            {project.clips.length ? (
-              <Preview
-                project={project}
-                time={time}
-                playing={playing}
-                rate={rate}
-                overlay={guides}
-                onTime={setTime}
-                onEnded={onEnded}
-                selected={selected}
-                onSelect={(id) => setSelected(id ? linkedIds(project.clips, [id]) : [])}
-                onTransform={(id, patch) =>
-                  projectApi.patchClip(id, (c) => ({ transform: { ...c.transform, ...patch } }), { history: false })
-                }
-                onTransformEnd={projectApi.commit}
-              />
-            ) : (
-              <div
-                className="flex aspect-[9/16] h-full max-h-full flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed border-border p-6 text-center"
-                style={{ aspectRatio: `${project.width} / ${project.height}` }}
-              >
+          <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-4">
+            <Preview
+              project={project}
+              time={time}
+              playing={playing}
+              rate={rate}
+              overlay={guides}
+              onTime={setTime}
+              onEnded={onEnded}
+              selected={selected}
+              onSelect={(id) => setSelected(id ? linkedIds(project.clips, [id]) : [])}
+              onTransform={(id, patch) =>
+                projectApi.patchClip(id, (c) => ({ transform: { ...c.transform, ...patch } }), { history: false })
+              }
+              onTransformEnd={projectApi.commit}
+            />
+            {!project.clips.length && (
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">
                 <span className="text-4xl" aria-hidden>🎬</span>
                 <p className="text-[14px] font-medium text-text">Add media to start</p>
                 <p className="max-w-[220px] text-[12px] text-muted">Upload or pick clips on the left, then drag them onto the timeline.</p>
-                <Button variant="primary" onClick={() => setPanel('media')}>
+                <Button
+                  variant="primary"
+                  className="pointer-events-auto"
+                  onClick={() => {
+                    setPanel('media');
+                    uploadInput.current?.click();
+                  }}
+                >
                   Add media
                 </Button>
               </div>

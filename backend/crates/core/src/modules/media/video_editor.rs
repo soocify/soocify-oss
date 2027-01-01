@@ -349,7 +349,7 @@ pub fn build_render_filtergraph(
     clip_sources: &HashMap<String, ClipSourceMeta>,
     overlays: &[OverlayFileMeta],
 ) -> AppResult<BuiltRenderPlan> {
-    let width = even_dim(f64::from(project.width.min(2160)));
+    let width = even_dim(f64::from(project.width.min(3840)));
     let height = even_dim(f64::from(project.height.min(3840)));
     let fps = project.fps.unwrap_or(30).clamp(12, 60);
 
