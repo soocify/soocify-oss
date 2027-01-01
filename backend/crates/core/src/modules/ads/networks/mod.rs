@@ -106,6 +106,18 @@ pub enum DateRange {
 }
 
 impl DateRange {
+    /// The same range as a Graph API `date_preset`.
+    pub fn meta_preset(self) -> &'static str {
+        match self {
+            Self::Today => "today",
+            Self::Yesterday => "yesterday",
+            Self::Last7d => "last_7d",
+            Self::Last30d => "last_30d",
+            Self::ThisMonth => "this_month",
+            Self::LastMonth => "last_month",
+        }
+    }
+
     /// Start and end day (inclusive, UTC), as soocify-backend's `rangeDates`.
     pub fn dates(self, today: NaiveDate) -> (NaiveDate, NaiveDate) {
         let day = Duration::days(1);
