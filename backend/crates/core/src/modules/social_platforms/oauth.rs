@@ -1351,9 +1351,10 @@ async fn handle_list_instagram_via_facebook(
             continue;
         }
 
+        // With a Page access token, /me is that Page: no Page id in the URL.
         let graph_res = get_json_checked(
             "instagram",
-            http.get(format!("{FACEBOOK_GRAPH_URL}/{page_id}")).query(&[
+            http.get(format!("{FACEBOOK_GRAPH_URL}/me")).query(&[
                 (
                     "fields",
                     "instagram_business_account{id,username,name,profile_picture_url,followers_count}",
@@ -1435,9 +1436,10 @@ async fn handle_connect_instagram_via_facebook(
     let page_id = resolve_facebook_page_id(&page.account_id, page.metadata.as_ref());
 
     let http = platform_http_client()?;
+    // With a Page access token, /me is that Page: no Page id in the URL.
     let data = get_json_checked(
         "instagram",
-        http.get(format!("{FACEBOOK_GRAPH_URL}/{page_id}")).query(&[
+        http.get(format!("{FACEBOOK_GRAPH_URL}/me")).query(&[
             (
                 "fields",
                 "id,name,instagram_business_account{id,username,name,profile_picture_url,followers_count}",
