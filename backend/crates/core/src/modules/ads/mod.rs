@@ -8,6 +8,7 @@ use crate::state::AppState;
 pub mod dto;
 pub mod handlers;
 pub mod model;
+pub mod networks;
 pub mod repo;
 pub mod service;
 
