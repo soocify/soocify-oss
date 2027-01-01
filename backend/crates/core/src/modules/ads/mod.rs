@@ -66,6 +66,21 @@ pub fn router() -> Router<AppState> {
             get(networks::handlers::get_settings).patch(networks::handlers::update_settings),
         )
         .route("/ads/actions", get(networks::handlers::list_actions))
+        // Meta, on the workspace's Facebook connection (see meta/).
+        .route(
+            "/ads/campaigns/{id}/launch",
+            post(meta::launch_meta_campaign),
+        )
+        .route(
+            "/ads/campaigns/{id}/status",
+            patch(meta::set_meta_campaign_status),
+        )
+        .route(
+            "/ads/campaigns/{id}/budget",
+            patch(meta::update_meta_budget),
+        )
+        .route("/ads/insights/{id}", get(meta::get_meta_insights))
+        .route("/ads/boost", post(meta::boost_post))
         .route("/ads/overview", get(handlers::overview))
         .route(
             "/ads/accounts",
