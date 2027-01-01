@@ -483,13 +483,26 @@ pub(crate) fn limit_settings(s: &SettingsRow) -> LimitSettings {
 /// What every connected account spending in this currency is set to spend per day,
 /// and has spent this month. A platform that cannot be read is an error, not a
 /// zero: limits must not pass because a number was missing.
+///
+/// Meta is read from the workspace's Facebook connection. If it cannot be read and
+/// the action is not on Meta, it counts as nothing: without ads access to Facebook
+/// Soocify can run no Meta ads (same rule as soocify-backend).
 pub(crate) async fn spend_in(
     state: &AppState,
     organization_id: Uuid,
     currency: &str,
+    meta_required: bool,
 ) -> AppResult<(f64, f64)> {
     let mut committed = 0.0;
     let mut month = 0.0;
+    match crate::modules::ads::meta::spend_in(state, organization_id, currency).await {
+        Ok((c, m)) => {
+            committed += c;
+            month += m;
+        }
+        Err(e) if meta_required => return Err(e),
+        Err(e) => tracing::debug!(error = %e, "Meta spend not counted"),
+    }
     let http = http()?;
     for row in repo::active_connections(&state.db, organization_id).await? {
         let Ok(network) = Network::parse(&row.platform) else {
@@ -542,7 +555,7 @@ pub(crate) async fn guard_spend(
 ) -> AppResult<()> {
     let settings = limit_settings(&load_settings(state, organization_id).await?);
     let (committed_daily, month_to_date_spend) = if settings.has_any_limit() {
-        spend_in(state, organization_id, a.currency).await?
+        spend_in(state, organization_id, a.currency, a.platform == "meta").await?
     } else {
         (0.0, 0.0)
     };
