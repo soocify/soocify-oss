@@ -1,22 +1,6 @@
 import { io, Socket } from 'socket.io-client';
 import { getSession } from './auth';
-
-function resolveSocketUrl(): string {
-  if (process.env.NEXT_PUBLIC_SOCKET_URL) {
-    return process.env.NEXT_PUBLIC_SOCKET_URL;
-  }
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL;
-  if (apiUrl) {
-    try {
-      return new URL(apiUrl).origin;
-    } catch {
-      // fall through to local default
-    }
-  }
-  return 'http://localhost:3001';
-}
-
-const SOCKET_URL = resolveSocketUrl();
+import { getSocketUrl } from '@/lib/server';
 
 let socket: Socket | null = null;
 
@@ -41,7 +25,7 @@ export function connectSocket(): Socket | null {
     return socket;
   }
 
-  socket = io(SOCKET_URL, {
+  socket = io(getSocketUrl(), {
     auth: { token },
     transports: ['websocket', 'polling'],
     reconnection: true,

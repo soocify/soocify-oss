@@ -126,6 +126,7 @@ pub fn build_router_with_extensions(
         .merge(modules::mcp_oauth::router());
 
     let mut public_routes = Router::new()
+        .merge(modules::system::public_well_known_router())
         .merge(modules::links::public_redirect_router())
         .merge(modules::mcp_oauth::public_well_known_router());
 
@@ -161,6 +162,10 @@ pub fn build_router_with_extensions(
         .layer(cors)
         .layer(CompressionLayer::new())
         .layer(DefaultBodyLimit::max(25 * 1024 * 1024))
+        .layer(SetResponseHeaderLayer::overriding(
+            HeaderName::from_static("x-soocify-api-version"),
+            HeaderValue::from_static("1"),
+        ))
         .layer(SetResponseHeaderLayer::overriding(
             HeaderName::from_static("x-content-type-options"),
             HeaderValue::from_static("nosniff"),
@@ -228,6 +233,7 @@ fn build_cors(state: &AppState) -> CorsLayer {
             Method::DELETE,
             Method::OPTIONS,
         ])
+        .expose_headers([HeaderName::from_static("x-soocify-api-version")])
         .allow_headers([
             header::CONTENT_TYPE,
             header::AUTHORIZATION,

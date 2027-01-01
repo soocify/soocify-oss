@@ -1,5 +1,7 @@
 'use client';
 
+import { getApiUrl } from '@/lib/server';
+
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
@@ -306,7 +308,7 @@ export default function DeveloperPage() {
               <p className="mb-2 text-sm font-semibold text-text">Using a key</p>
               <pre className={CODE}>
 {`curl -H "Authorization: Bearer sk_…" \\
-  ${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'}/v1/ping`}
+  ${getApiUrl()}/v1/ping`}
               </pre>
             </CardBody>
           </Card>

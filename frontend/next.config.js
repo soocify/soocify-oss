@@ -7,6 +7,8 @@ const withBundleAnalyzer = require('@next/bundle-analyzer')({
   enabled: process.env.ANALYZE === 'true',
 });
 
+const isAppBuild = process.env.SOOCIFY_APP_BUILD === '1';
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   // Pin the Turbopack/workspace root to this project directory.
@@ -27,51 +29,58 @@ const nextConfig = {
   // Enable React strict mode for better error checking
   reactStrictMode: true,
 
-  // Security headers (defense-in-depth alongside Caddy edge headers)
-  async headers() {
-    const isProd = process.env.NODE_ENV === 'production';
-    const baseHeaders = [
-      { key: 'X-Frame-Options', value: 'DENY' },
-      { key: 'X-Content-Type-Options', value: 'nosniff' },
-      { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-      { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
-      {
-        key: 'Content-Security-Policy',
-        value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
-      },
-      ...(isProd
-        ? [{ key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' }]
-        : []),
-    ];
-    return [
-      {
-        source: '/:path*',
-        headers: baseHeaders,
-      },
-      {
-        source: '/(reset-password|verify-email|invitations|oauth)/:path*',
-        headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
-      },
-    ];
-  },
+  // Security headers (defense-in-depth alongside Caddy edge headers).
+  // Omitted in static Tauri app exports (`SOOCIFY_APP_BUILD=1`), where Tauri enforces CSP.
+  ...(!isAppBuild
+    ? {
+        async headers() {
+          const isProd = process.env.NODE_ENV === 'production';
+          const baseHeaders = [
+            { key: 'X-Frame-Options', value: 'DENY' },
+            { key: 'X-Content-Type-Options', value: 'nosniff' },
+            { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+            { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+            {
+              key: 'Content-Security-Policy',
+              value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
+            },
+            ...(isProd
+              ? [{ key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' }]
+              : []),
+          ];
+          return [
+            {
+              source: '/:path*',
+              headers: baseHeaders,
+            },
+            {
+              source: '/(reset-password|verify-email|invitations|oauth)/:path*',
+              headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
+            },
+          ];
+        },
+      }
+    : {}),
 
-  // Optimize images
-  images: {
-    remotePatterns: [
-      ...(process.env.NODE_ENV !== 'production' ? [{ protocol: 'http', hostname: 'localhost' }] : []),
-      { protocol: 'https', hostname: 'socify.s3.amazonaws.com' },
-      { protocol: 'https', hostname: 'dev.soocify.com' },
-    ],
-    formats: ['image/avif', 'image/webp'],
-    minimumCacheTTL: 60,
-    deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840],
-  },
+  // Optimize images (unoptimized in static app export)
+  images: isAppBuild
+    ? { unoptimized: true }
+    : {
+        remotePatterns: [
+          ...(process.env.NODE_ENV !== 'production' ? [{ protocol: 'http', hostname: 'localhost' }] : []),
+          { protocol: 'https', hostname: 'socify.s3.amazonaws.com' },
+          { protocol: 'https', hostname: 'dev.soocify.com' },
+        ],
+        formats: ['image/avif', 'image/webp'],
+        minimumCacheTTL: 60,
+        deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840],
+      },
 
   // Compress output
   compress: true,
 
-  // Generate standalone output for production
-  output: 'standalone',
+  // Static export for Tauri desktop/mobile app; standalone Node server for web
+  output: isAppBuild ? 'export' : 'standalone',
 
   // Optimize builds
   compiler: {
