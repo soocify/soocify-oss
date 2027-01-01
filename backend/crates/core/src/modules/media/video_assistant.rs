@@ -75,6 +75,19 @@ impl AssistantLlmConfig {
                 .filter(|v| !v.is_empty())
         };
 
+        if let Some(api_key) = non_empty("GEMINI_API_KEY") {
+            let model = non_empty("GEMINI_TEXT_MODEL")
+                .or_else(|| non_empty("GEMINI_MODEL"))
+                .or_else(|| non_empty("AI_TEXT_MODEL"))
+                .unwrap_or_else(|| "gemini-2.0-flash".to_string());
+            return Some(Self {
+                kind: LlmProviderKind::Gemini,
+                api_key,
+                model,
+                base_url: None,
+            });
+        }
+
         if let Some(api_key) = non_empty("OPENAI_API_KEY") {
             let model = non_empty("OPENAI_ASSISTANT_MODEL")
                 .or_else(|| non_empty("OPENAI_TRANSLATE_MODEL"))
@@ -100,18 +113,6 @@ impl AssistantLlmConfig {
                 api_key,
                 model,
                 base_url,
-            });
-        }
-
-        if let Some(api_key) = non_empty("GEMINI_API_KEY") {
-            let model = non_empty("GEMINI_MODEL")
-                .or_else(|| non_empty("AI_TEXT_MODEL"))
-                .unwrap_or_else(|| "gemini-2.0-flash".to_string());
-            return Some(Self {
-                kind: LlmProviderKind::Gemini,
-                api_key,
-                model,
-                base_url: None,
             });
         }
 

@@ -67,7 +67,7 @@ export function drawGuides(ctx: CanvasRenderingContext2D, W: number, H: number, 
   ctx.lineWidth = 1.5 / q;
 
   if (g.grid) {
-    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.38)';
     const cell = Math.min(W, H) / 6;
     for (let x = cell; x < W - 1; x += cell) line(x, 0, x, H);
     for (let y = cell; y < H - 1; y += cell) line(0, y, W, y);
