@@ -38,7 +38,7 @@ log lines around the error, **with secrets removed**.
 | Only my own account can connect | The app is still in development/test mode. Add testers, or submit it for review. |
 | Google/YouTube disconnects after a week | The OAuth consent screen is in "Testing", where tokens expire after 7 days. Publish it. |
 | Account shows "reconnect needed" | The token expired or was revoked on the network's side, or the password changed. Reconnect it from **Social accounts**. |
-| Instagram won't connect | It must be a Business or Creator account linked to a Facebook Page you manage. |
+| Instagram won't connect | It must be a Business or Creator account. "Invalid platform app" means `INSTAGRAM_APP_ID` is the Facebook app ID: use the Instagram app ID from *Instagram → API setup with Instagram login*. |
 
 See [[Connecting networks]] for each network's setup.
 
