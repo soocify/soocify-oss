@@ -205,33 +205,58 @@ interface Stats {
   r: number;
   g: number;
   b: number;
+  /** Mean RGB of near-neutral pixels (excludes saturated carpets/skies from WB). */
+  nr: number;
+  ng: number;
+  nb: number;
+  neutralShare: number;
   luma: number;
   low: number; // 2nd percentile of luma
+  p10: number;
+  p90: number;
   high: number; // 98th percentile of luma
   sat: number;
-  dark: number; // share of pixels below 0.08
+  dark: number; // share of pixels below 0.12
+  clipped: number; // share of pixels above 0.95
 }
 
 function stats(data: Uint8ClampedArray): Stats {
   let r = 0;
   let g = 0;
   let b = 0;
+  let nr = 0;
+  let ng = 0;
+  let nb = 0;
+  let neutralCount = 0;
   let luma = 0;
   let sat = 0;
   let dark = 0;
+  let clipped = 0;
   const hist = new Array(256).fill(0);
-  const n = data.length / 4;
+  const n = Math.max(1, data.length / 4);
   for (let i = 0; i < data.length; i += 4) {
     const R = data[i] / 255;
     const G = data[i + 1] / 255;
     const B = data[i + 2] / 255;
+    const max = Math.max(R, G, B);
+    const min = Math.min(R, G, B);
+    const chroma = max - min;
     const L = 0.2126 * R + 0.7152 * G + 0.0722 * B;
     r += R;
     g += G;
     b += B;
     luma += L;
-    sat += Math.max(R, G, B) - Math.min(R, G, B);
-    if (L < 0.08) dark++;
+    sat += chroma;
+    if (L < 0.12) dark++;
+    if (L > 0.95) clipped++;
+    // Near-neutral, non-clipped midtones/highlights give reliable white balance
+    // without being skewed by a dominant coloured wall, carpet or sky.
+    if (L > 0.18 && L < 0.92 && chroma < 0.22) {
+      nr += R;
+      ng += G;
+      nb += B;
+      neutralCount++;
+    }
     hist[Math.round(L * 255)]++;
   }
   const pct = (p: number) => {
@@ -242,26 +267,58 @@ function stats(data: Uint8ClampedArray): Stats {
     }
     return 1;
   };
-  return { r: r / n, g: g / n, b: b / n, luma: luma / n, low: pct(0.02), high: pct(0.98), sat: sat / n, dark: dark / n };
+  const useNeutral = neutralCount > n * 0.04;
+  return {
+    r: r / n,
+    g: g / n,
+    b: b / n,
+    nr: useNeutral ? nr / neutralCount : r / n,
+    ng: useNeutral ? ng / neutralCount : g / n,
+    nb: useNeutral ? nb / neutralCount : b / n,
+    neutralShare: neutralCount / n,
+    luma: luma / n,
+    low: pct(0.02),
+    p10: pct(0.1),
+    p90: pct(0.9),
+    high: pct(0.98),
+    sat: sat / n,
+    dark: dark / n,
+    clipped: clipped / n,
+  };
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, Number.isFinite(v) ? v : 0));
 const round = (a: Required<Adjust>): Required<Adjust> =>
   Object.fromEntries(Object.entries(a).map(([k, v]) => [k, Math.round(v * 100) / 100])) as Required<Adjust>;
 
-/** Correct exposure, contrast, saturation and white balance from a frame's statistics. */
+/**
+ * Correct exposure, midtone contrast, shadow/highlight balance, natural vibrance
+ * and neutral-pixel white balance without washing out skin tones or crushing contrast.
+ */
 function enhanceFrom(s: Stats): Required<Adjust> {
-  const spread = Math.max(0.15, s.high - s.low);
-  const temperature = clamp((0.7 * (s.b - s.r)) / (0.25 * Math.max(0.05, s.r + s.b)), -0.6, 0.6);
-  const tint = clamp((0.7 * (1 - (s.r + s.b) / (2 * Math.max(0.05, s.g)))) / 0.18, -0.6, 0.6);
+  const wbStrength = s.neutralShare > 0.08 ? 0.5 : 0.25;
+  const temperature = clamp((wbStrength * (s.nb - s.nr)) / (0.28 * Math.max(0.08, s.nr + s.nb)), -0.25, 0.25);
+  const tint = clamp((wbStrength * (1 - (s.nr + s.nb) / (2 * Math.max(0.08, s.ng)))) / 0.22, -0.18, 0.18);
+
+  const midSpread = Math.max(0.22, s.p90 - s.p10);
+  const contrast = clamp(0.72 / midSpread, 1.04, 1.26);
+
+  const brightness = clamp((0.5 - s.luma) * 0.45, -0.12, 0.18);
+
+  const shadows = s.dark > 0.12 ? clamp((s.dark - 0.12) * 0.9, 0.05, 0.35) : 0;
+
+  const highlights = s.clipped > 0.03 || s.high > 0.95 ? clamp(-Math.max(s.clipped * 2.5, (s.high - 0.92) * 2.5), -0.35, -0.05) : 0;
+
+  const saturation = s.sat < 0.28 ? clamp(1.06 + (0.28 - s.sat) * 0.65, 1.06, 1.22) : clamp(1.08 - (s.sat - 0.28) * 0.35, 0.96, 1.08);
+
   return round({
-    brightness: clamp((0.48 - s.luma) * 0.6, -0.25, 0.25),
-    contrast: clamp(0.85 / spread, 0.85, 1.4),
-    saturation: clamp(0.3 / Math.max(0.05, s.sat), 0.85, 1.35),
+    brightness,
+    contrast,
+    saturation,
     temperature,
     tint,
-    shadows: s.dark > 0.25 ? 0.3 : 0,
-    highlights: clamp((0.92 - s.high) * 1.5, -0.4, 0.4),
+    shadows,
+    highlights,
   });
 }
 
@@ -282,7 +339,7 @@ function matchFrom(s: Stats, ref: Stats): Required<Adjust> {
 }
 
 function pixels(source: CanvasImageSource, w: number, h: number): Uint8ClampedArray {
-  const scale = Math.min(1, 192 / Math.max(w, h, 1));
+  const scale = Math.min(1, 384 / Math.max(w, h, 1));
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(w * scale));
   canvas.height = Math.max(1, Math.round(h * scale));

@@ -130,6 +130,16 @@ export const FORMATS = [
   { id: '16:9', label: 'Landscape', hint: 'YouTube, X, LinkedIn', width: 1920, height: 1080 },
 ] as const;
 
+export const VIDEO_MIN_SIZE = 128;
+export const VIDEO_MAX_SIZE = 3840;
+
+/** Clamps a video dimension to valid even pixels (required by H.264/MP4). */
+export function clampVideoDimension(value: number, fallback = 1080): number {
+  const n = Number.isFinite(value) && value > 0 ? value : fallback;
+  const clamped = Math.min(VIDEO_MAX_SIZE, Math.max(VIDEO_MIN_SIZE, n));
+  return Math.max(VIDEO_MIN_SIZE, Math.round(clamped / 2) * 2);
+}
+
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
 export const clipLength = (c: Clip) => Math.max(0.05, (c.out - c.in) / (c.speed || 1));
@@ -139,12 +149,12 @@ export function projectDuration(p: Project): number {
   return p.clips.reduce((max, c) => Math.max(max, clipEnd(c)), 0);
 }
 
-export function newProject(format: (typeof FORMATS)[number], name = 'Untitled video'): Project {
+export function newProject(format: { width: number; height: number }, name = 'Untitled video'): Project {
   return {
     id: uid(),
     name,
-    width: format.width,
-    height: format.height,
+    width: clampVideoDimension(format.width, 1080),
+    height: clampVideoDimension(format.height, 1920),
     fps: 30,
     background: '#000000',
     tracks: [

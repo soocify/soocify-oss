@@ -6,7 +6,7 @@ import toast from '@/utils/toast';
 import { Button, Switch, cn } from '@/components/ui';
 import { BUILT_IN_FONTS, errorText, useLibraryFonts } from '../shared';
 import { ColourControls } from './ColourControls';
-import { Clip, FORMATS, MediaRef, Transform, clipLength, linkedIds, uid } from './model';
+import { Clip, FORMATS, MediaRef, Transform, VIDEO_MAX_SIZE, VIDEO_MIN_SIZE, clampVideoDimension, clipLength, linkedIds, uid } from './model';
 import { formatCombo, useKeymap, withKey } from './shortcuts';
 import type { ProjectApi } from './useProject';
 
@@ -163,6 +163,56 @@ export function Inspector({
               </button>
             ))}
           </div>
+          <div className="space-y-1">
+            <span className="block text-[12px] text-text">
+              Custom size (px) {!format && <span className="text-brand">· active</span>}
+            </span>
+            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1.5">
+              <input
+                type="number"
+                aria-label="Width in pixels"
+                min={VIDEO_MIN_SIZE}
+                max={VIDEO_MAX_SIZE}
+                step={2}
+                value={project.width}
+                onChange={(e) => {
+                  const n = Number(e.target.value);
+                  if (Number.isFinite(n) && n > 0) update((p) => ({ ...p, width: Math.round(n) }), { history: false });
+                }}
+                onBlur={() => {
+                  update((p) => ({ ...p, width: clampVideoDimension(p.width, 1080) }));
+                  commit();
+                }}
+                className="h-8 w-full rounded-md border border-border bg-surface-muted px-2 text-[12px] text-text"
+              />
+              <button
+                type="button"
+                title="Swap width and height"
+                aria-label="Swap width and height"
+                onClick={() => update((p) => ({ ...p, width: p.height, height: p.width }))}
+                className="flex h-8 w-7 items-center justify-center rounded-md border border-border bg-surface-muted text-[11px] text-muted hover:border-brand hover:text-text"
+              >
+                ⇄
+              </button>
+              <input
+                type="number"
+                aria-label="Height in pixels"
+                min={VIDEO_MIN_SIZE}
+                max={VIDEO_MAX_SIZE}
+                step={2}
+                value={project.height}
+                onChange={(e) => {
+                  const n = Number(e.target.value);
+                  if (Number.isFinite(n) && n > 0) update((p) => ({ ...p, height: Math.round(n) }), { history: false });
+                }}
+                onBlur={() => {
+                  update((p) => ({ ...p, height: clampVideoDimension(p.height, 1920) }));
+                  commit();
+                }}
+                className="h-8 w-full rounded-md border border-border bg-surface-muted px-2 text-[12px] text-text"
+              />
+            </div>
+          </div>
           <Colour label="Background" value={project.background} onChange={(v) => update((p) => ({ ...p, background: v }))} />
           <span className="block text-[12px] text-text">Frame rate</span>
           <Chips options={[24, 25, 30, 60].map((v) => ({ v, label: `${v} fps` }))} value={project.fps} onChange={(v) => update((p) => ({ ...p, fps: v }))} />
@@ -181,7 +231,8 @@ export function Inspector({
               ['split', 'Split at playhead'],
               ['trimBefore', 'Cut before playhead'],
               ['trimAfter', 'Cut after playhead'],
-              ['copy', 'Copy · paste'],
+              ['copy', 'Copy clip'],
+              ['paste', 'Paste at playhead'],
               ['duplicate', 'Duplicate'],
               ['undo', 'Undo'],
             ] as const
@@ -249,7 +300,25 @@ export function Inspector({
     <div>
       <div className="flex items-center gap-2 border-b border-border px-3 py-2.5">
         <span className="rounded bg-surface-muted px-1.5 py-0.5 text-[10px] font-bold uppercase text-muted">{clip.caption ? 'caption' : clip.kind}</span>
-        <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-text">{clip.kind === 'adjustment' ? clip.label || 'Adjustment' : clip.text?.content || media?.name}</span>
+        {clip.kind === 'audio' ? (
+          <input
+            value={clip.label ?? media?.name ?? ''}
+            onChange={(e) => set({ label: e.target.value }, true)}
+            onBlur={(e) => {
+              const trimmed = e.target.value.trim();
+              set({ label: trimmed || undefined });
+              commit();
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+            }}
+            aria-label="Audio clip name"
+            placeholder={media?.name || 'Audio'}
+            className="min-w-0 flex-1 rounded border border-transparent bg-transparent px-1.5 py-0.5 text-[13px] font-medium text-text hover:border-border focus:border-brand focus:bg-surface-muted focus:outline-none"
+          />
+        ) : (
+          <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-text">{clip.kind === 'adjustment' ? clip.label || 'Adjustment' : clip.text?.content || media?.name}</span>
+        )}
         {clip.link && <span title={`Linked with ${partners.length} clip(s)`}>🔗</span>}
       </div>
       <div className="flex gap-1.5 border-b border-border px-3 py-2">
