@@ -1,5 +1,5 @@
 use axum::{
-    routing::{delete, get, patch},
+    routing::{delete, get, patch, post},
     Router,
 };
 
@@ -18,7 +18,53 @@ pub use service::*;
 
 pub fn router() -> Router<AppState> {
     Router::new()
-        .route("/ads/platforms", get(handlers::list_platforms))
+        // Real ad networks (see networks/mod.rs); same routes as soocify-backend.
+        .route("/ads/platforms", get(networks::handlers::list_platforms))
+        .route(
+            "/ads/platforms/{platform}/connect",
+            post(networks::handlers::connect),
+        )
+        .route(
+            "/ads/platforms/{platform}",
+            delete(networks::handlers::disconnect),
+        )
+        .route(
+            "/ads/platforms/{platform}/accounts",
+            get(networks::handlers::accounts),
+        )
+        .route(
+            "/ads/platforms/{platform}/accounts/{account_id}/campaigns",
+            get(networks::handlers::campaigns),
+        )
+        .route(
+            "/ads/platforms/{platform}/accounts/{account_id}/locations",
+            get(networks::handlers::locations),
+        )
+        .route(
+            "/ads/platforms/{platform}/campaigns",
+            post(networks::handlers::create_campaign),
+        )
+        .route(
+            "/ads/platforms/{platform}/accounts/{account_id}/campaigns/{campaign_id}/launch",
+            post(networks::handlers::launch),
+        )
+        .route(
+            "/ads/platforms/{platform}/accounts/{account_id}/campaigns/{campaign_id}/pause",
+            post(networks::handlers::pause),
+        )
+        .route(
+            "/ads/platforms/{platform}/accounts/{account_id}/campaigns/{campaign_id}/budget",
+            patch(networks::handlers::budget),
+        )
+        .route(
+            "/ads/connect/{platform}/callback",
+            get(networks::handlers::callback),
+        )
+        .route(
+            "/ads/settings",
+            get(networks::handlers::get_settings).patch(networks::handlers::update_settings),
+        )
+        .route("/ads/actions", get(networks::handlers::list_actions))
         .route("/ads/overview", get(handlers::overview))
         .route(
             "/ads/accounts",
