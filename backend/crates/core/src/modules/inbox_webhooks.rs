@@ -375,10 +375,17 @@ pub async fn receive_meta(
     headers: HeaderMap,
     raw_body: Bytes,
 ) -> AppResult<ApiResponse<WebhookAckView>> {
-    let secrets: Vec<String> = ["FACEBOOK_APP_SECRET", "INSTAGRAM_CLIENT_SECRET"]
-        .into_iter()
-        .filter_map(env_non_empty)
-        .collect();
+    // Page/WhatsApp events are signed with the Facebook app secret; Instagram Login
+    // events with the Instagram app secret (either env name).
+    let secrets: Vec<String> = [
+        "FACEBOOK_APP_SECRET",
+        "META_APP_SECRET",
+        "INSTAGRAM_APP_SECRET",
+        "INSTAGRAM_CLIENT_SECRET",
+    ]
+    .into_iter()
+    .filter_map(env_non_empty)
+    .collect();
 
     let sig = header_str(&headers, "x-hub-signature-256");
     if !verify_meta_signature(&secrets, &raw_body, sig) {

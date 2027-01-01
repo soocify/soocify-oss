@@ -135,6 +135,7 @@ pub async fn dispatch_refresh_token(
         "youtube" => youtube::refresh_token(client, account).await,
         "pinterest" => pinterest::refresh_token(client, account).await,
         "bluesky" => bluesky::refresh_token(client, account).await,
+        "instagram" => meta::refresh_instagram_token(client, account).await,
         "threads" => meta::refresh_threads_token(client, account).await,
         "tiktok" => tiktok::refresh_token(client, account).await,
         "google_business" => google_business::refresh_token(client, account).await,

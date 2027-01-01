@@ -19,14 +19,17 @@ use super::{
     discord::DISCORD_API_URL,
     google_business::{GOOGLE_BUSINESS_INFO_URL, GOOGLE_OAUTH_TOKEN_URL},
     mastodon::safe_instance_url,
-    meta::{FACEBOOK_GRAPH_URL, THREADS_GRAPH_URL, THREADS_OAUTH_URL},
+    meta::{
+        FACEBOOK_GRAPH_URL, INSTAGRAM_GRAPH_URL, INSTAGRAM_LONG_LIVED_TOKEN_URL,
+        INSTAGRAM_TOKEN_URL, THREADS_GRAPH_URL, THREADS_OAUTH_URL,
+    },
     tiktok::TIKTOK_API_URL,
     types::{platform_http_client, validate_public_url},
     whatsapp::WHATSAPP_GRAPH_URL,
 };
 use crate::{
     auth::AuthUser,
-    crypto::{encrypt_metadata_secrets, encrypt_token},
+    crypto::{decrypt_token, encrypt_metadata_secrets, encrypt_token},
     error::{AppError, AppResult},
     modules::social_accounts::SocialAccountView,
     response::ApiResponse,
@@ -76,6 +79,10 @@ pub fn oauth_router() -> Router<AppState> {
             "/social-accounts/whatsapp/connect",
             post(handle_connect_whatsapp),
         )
+        .route(
+            "/social-accounts/instagram/via-facebook",
+            get(handle_list_instagram_via_facebook).post(handle_connect_instagram_via_facebook),
+        )
 }
 
 async fn handle_platform_scopes(_auth: AuthUser) -> ApiResponse<Value> {
@@ -89,12 +96,11 @@ async fn handle_platform_scopes(_auth: AuthUser) -> ApiResponse<Value> {
             "public_profile"
         ],
         "instagram": [
-            "instagram_basic",
-            "instagram_content_publish",
-            "instagram_manage_comments",
-            "instagram_manage_insights",
-            "pages_show_list",
-            "pages_read_engagement"
+            "instagram_business_basic",
+            "instagram_business_content_publish",
+            "instagram_business_manage_messages",
+            "instagram_business_manage_comments",
+            "instagram_business_manage_insights"
         ],
         "threads": [
             "threads_basic",
@@ -222,6 +228,27 @@ pub struct ConnectWhatsAppDto {
     pub account_name: Option<String>,
     #[serde(alias = "default_recipient")]
     pub default_recipient: Option<String>,
+    #[serde(alias = "client_id")]
+    pub client_id: Option<Uuid>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstagramViaFacebookEntry {
+    pub page_id: String,
+    pub page_name: String,
+    pub instagram_id: String,
+    pub username: String,
+    pub name: String,
+    pub profile_image_url: Option<String>,
+    pub follower_count: i32,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConnectInstagramViaFacebookDto {
+    #[serde(alias = "page_id")]
+    pub page_id: String,
     #[serde(alias = "client_id")]
     pub client_id: Option<Uuid>,
 }
@@ -423,8 +450,11 @@ pub fn build_authorize_url(
                 ),
             ],
         ),
+        // Instagram API with Instagram Login: the instagram_business_* scopes replace the
+        // Facebook Login instagram_* scopes, which Meta no longer approves for new apps.
+        // Accounts reached through a Facebook Page connect via `/instagram/via-facebook`.
         "instagram" => (
-            "https://www.facebook.com/v21.0/dialog/oauth".to_string(),
+            "https://www.instagram.com/oauth/authorize".to_string(),
             vec![
                 ("client_id", client_id.to_string()),
                 ("redirect_uri", validated_redirect),
@@ -432,7 +462,7 @@ pub fn build_authorize_url(
                 ("response_type", "code".to_string()),
                 (
                     "scope",
-                    "instagram_basic,instagram_content_publish,instagram_manage_comments,instagram_manage_insights,pages_show_list,pages_read_engagement".to_string(),
+                    "instagram_business_basic,instagram_business_content_publish,instagram_business_manage_messages,instagram_business_manage_comments,instagram_business_manage_insights".to_string(),
                 ),
             ],
         ),
@@ -621,13 +651,12 @@ fn resolve_platform_credentials(
             &["META_APP_SECRET", "FACEBOOK_APP_SECRET"],
             false,
         ),
+        // Instagram Login uses the separate Instagram app ID and secret (App Dashboard ->
+        // Instagram -> API setup with Instagram login), never the Facebook app's, so
+        // there is deliberately no META_/FACEBOOK_ fallback here.
         "instagram" => (
-            &["INSTAGRAM_APP_ID", "META_APP_ID", "FACEBOOK_APP_ID"],
-            &[
-                "INSTAGRAM_APP_SECRET",
-                "META_APP_SECRET",
-                "FACEBOOK_APP_SECRET",
-            ],
+            &["INSTAGRAM_APP_ID", "INSTAGRAM_CLIENT_ID"],
+            &["INSTAGRAM_APP_SECRET", "INSTAGRAM_CLIENT_SECRET"],
             false,
         ),
         "threads" => (
@@ -1201,6 +1230,260 @@ async fn handle_connect_whatsapp(
     Ok(ApiResponse::created(row))
 }
 
+#[derive(Debug, sqlx::FromRow)]
+struct ConnectedFacebookPageRow {
+    account_id: String,
+    account_name: String,
+    access_token: Option<String>,
+    refresh_token: Option<String>,
+    token_expires_at: Option<DateTime<Utc>>,
+    client_id: Option<Uuid>,
+    metadata: Option<Value>,
+}
+
+fn resolve_facebook_page_id(account_id: &str, metadata: Option<&Value>) -> String {
+    metadata
+        .and_then(|m| m.get("pageId"))
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(account_id)
+        .to_string()
+}
+
+fn is_valid_facebook_page_id(page_id: &str) -> bool {
+    !page_id.is_empty()
+        && page_id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+fn parse_instagram_business_account(
+    page_id: &str,
+    page_name: &str,
+    graph_response: &Value,
+) -> Option<InstagramViaFacebookEntry> {
+    let ig = graph_response.get("instagram_business_account")?;
+    let instagram_id = ig
+        .get("id")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())?
+        .to_string();
+    let username = ig
+        .get("username")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(&instagram_id)
+        .to_string();
+    let name = ig
+        .get("name")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(&username)
+        .to_string();
+    let profile_image_url = ig
+        .get("profile_picture_url")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
+    let follower_count = ig
+        .get("followers_count")
+        .and_then(Value::as_i64)
+        .and_then(|v| i32::try_from(v).ok())
+        .unwrap_or(0);
+
+    Some(InstagramViaFacebookEntry {
+        page_id: page_id.to_string(),
+        page_name: page_name.to_string(),
+        instagram_id,
+        username,
+        name,
+        profile_image_url,
+        follower_count,
+    })
+}
+
+/// `GET /social-accounts/instagram/via-facebook`
+async fn handle_list_instagram_via_facebook(
+    auth: AuthUser,
+    State(state): State<AppState>,
+) -> AppResult<ApiResponse<Vec<InstagramViaFacebookEntry>>> {
+    auth.require_permission(&state.db, "social_accounts", "read")
+        .await?;
+
+    let pages: Vec<ConnectedFacebookPageRow> = sqlx::query_as(
+        r#"
+        SELECT account_id, account_name, access_token, refresh_token, token_expires_at, client_id, metadata
+        FROM social_accounts
+        WHERE organization_id = $1
+          AND platform = 'facebook'::social_accounts_platform_enum
+          AND is_active = true
+          AND access_token IS NOT NULL
+        ORDER BY created_at ASC
+        "#,
+    )
+    .bind(auth.organization_id)
+    .fetch_all(&state.db)
+    .await?;
+
+    if pages.is_empty() {
+        return Ok(ApiResponse::ok(Vec::new()));
+    }
+
+    let http = platform_http_client()?;
+    let mut entries = Vec::new();
+    let mut seen_ig_ids = std::collections::HashSet::new();
+
+    for page in pages {
+        let Some(raw_token) = page.access_token.as_deref() else {
+            continue;
+        };
+        let page_token = decrypt_token(raw_token);
+        if page_token.trim().is_empty() {
+            continue;
+        }
+        let page_id = resolve_facebook_page_id(&page.account_id, page.metadata.as_ref());
+        if !is_valid_facebook_page_id(&page_id) {
+            continue;
+        }
+
+        // With a Page access token, /me is that Page: no Page id in the URL.
+        let graph_res = get_json_checked(
+            "instagram",
+            http.get(format!("{FACEBOOK_GRAPH_URL}/me")).query(&[
+                (
+                    "fields",
+                    "instagram_business_account{id,username,name,profile_picture_url,followers_count}",
+                ),
+                ("access_token", page_token.as_str()),
+            ]),
+        )
+        .await;
+
+        match graph_res {
+            Ok(data) => {
+                if let Some(entry) =
+                    parse_instagram_business_account(&page_id, &page.account_name, &data)
+                {
+                    if seen_ig_ids.insert(entry.instagram_id.clone()) {
+                        entries.push(entry);
+                    }
+                }
+            }
+            Err(err) => {
+                tracing::debug!(
+                    page_id = %page_id,
+                    error = %err,
+                    "skipping facebook page without readable linked instagram account"
+                );
+            }
+        }
+    }
+
+    Ok(ApiResponse::ok(entries))
+}
+
+/// `POST /social-accounts/instagram/via-facebook`
+async fn handle_connect_instagram_via_facebook(
+    auth: AuthUser,
+    State(state): State<AppState>,
+    Json(body): Json<ConnectInstagramViaFacebookDto>,
+) -> AppResult<ApiResponse<SocialAccountView>> {
+    auth.require_permission(&state.db, "social_accounts", "write")
+        .await?;
+
+    let requested_page_id = body.page_id.trim();
+    if !is_valid_facebook_page_id(requested_page_id) {
+        return Err(AppError::bad_request("A valid pageId is required."));
+    }
+
+    if let Some(cid) = body.client_id {
+        ensure_client_in_org(&state.db, auth.organization_id, cid).await?;
+    }
+
+    let page: Option<ConnectedFacebookPageRow> = sqlx::query_as(
+        r#"
+        SELECT account_id, account_name, access_token, refresh_token, token_expires_at, client_id, metadata
+        FROM social_accounts
+        WHERE organization_id = $1
+          AND platform = 'facebook'::social_accounts_platform_enum
+          AND is_active = true
+          AND access_token IS NOT NULL
+          AND (account_id = $2 OR metadata->>'pageId' = $2)
+        LIMIT 1
+        "#,
+    )
+    .bind(auth.organization_id)
+    .bind(requested_page_id)
+    .fetch_optional(&state.db)
+    .await?;
+
+    let page = page.ok_or_else(|| {
+        AppError::not_found("Connected Facebook Page not found in this organization.")
+    })?;
+
+    let page_token = page
+        .access_token
+        .as_deref()
+        .map(decrypt_token)
+        .filter(|s| !s.trim().is_empty())
+        .ok_or_else(|| AppError::bad_request("Connected Facebook Page has no access token."))?;
+    let refresh_token = page.refresh_token.as_deref().map(decrypt_token);
+    let page_id = resolve_facebook_page_id(&page.account_id, page.metadata.as_ref());
+
+    let http = platform_http_client()?;
+    // With a Page access token, /me is that Page: no Page id in the URL.
+    let data = get_json_checked(
+        "instagram",
+        http.get(format!("{FACEBOOK_GRAPH_URL}/me")).query(&[
+            (
+                "fields",
+                "id,name,instagram_business_account{id,username,name,profile_picture_url,followers_count}",
+            ),
+            ("access_token", page_token.as_str()),
+        ]),
+    )
+    .await?;
+
+    let entry =
+        parse_instagram_business_account(&page_id, &page.account_name, &data).ok_or_else(|| {
+            AppError::bad_request(
+                "This Facebook Page does not have an Instagram professional account linked to it.",
+            )
+        })?;
+
+    let mut row = upsert_social_account(
+        &state.db,
+        auth.organization_id,
+        body.client_id.or(page.client_id),
+        "instagram",
+        ConnectedAccountData {
+            account_id: entry.instagram_id,
+            account_name: entry.name,
+            access_token: page_token,
+            refresh_token,
+            token_expires_at: page.token_expires_at,
+            profile_image_url: entry.profile_image_url,
+            follower_count: entry.follower_count,
+            metadata: json!({
+                "connectedVia": "facebook_page",
+                "pageId": entry.page_id,
+                "pageName": entry.page_name,
+                "username": entry.username,
+            }),
+        },
+    )
+    .await?;
+
+    redact_metadata_secrets(&mut row.metadata);
+    state.emit_org_changed(auth.organization_id, &["social-accounts"]);
+    Ok(ApiResponse::created(row))
+}
+
 // ---------------------------------------------------------------------------
 // OAuth Code Exchange & Profile Fetch per Platform
 // ---------------------------------------------------------------------------
@@ -1268,6 +1551,7 @@ fn parse_token_response(
     let access_token = data
         .get("access_token")
         .or_else(|| data.pointer("/data/access_token"))
+        .or_else(|| data.pointer("/data/0/access_token"))
         .and_then(Value::as_str)
         .filter(|s| !s.is_empty())
         .ok_or_else(|| {
@@ -1346,7 +1630,44 @@ async fn exchange_oauth_code(
     payload: &OAuthStatePayload,
 ) -> AppResult<TokenExchangeResult> {
     match platform {
-        "facebook" | "instagram" => {
+        "instagram" => {
+            let short = post_form_token_exchange(
+                http,
+                platform,
+                INSTAGRAM_TOKEN_URL,
+                &[
+                    ("client_id", creds.client_id.as_str()),
+                    ("client_secret", creds.client_secret.as_str()),
+                    ("grant_type", "authorization_code"),
+                    ("redirect_uri", payload.redirect_uri.as_str()),
+                    ("code", code),
+                ],
+                None,
+            )
+            .await?;
+
+            // Best-effort upgrade to a long-lived token (60 days, refreshable).
+            if let Ok(resp) = http
+                .get(INSTAGRAM_LONG_LIVED_TOKEN_URL)
+                .query(&[
+                    ("grant_type", "ig_exchange_token"),
+                    ("client_secret", creds.client_secret.as_str()),
+                    ("access_token", short.access_token.as_str()),
+                ])
+                .send()
+                .await
+            {
+                let status = resp.status();
+                if let Ok(text) = resp.text().await {
+                    if let Ok(long_lived) = parse_token_response(platform, status, &text) {
+                        return Ok(long_lived);
+                    }
+                }
+            }
+
+            Ok(short)
+        }
+        "facebook" => {
             let short = post_form_token_exchange(
                 http,
                 platform,
@@ -1708,72 +2029,74 @@ async fn fetch_instagram_account(
     http: &reqwest::Client,
     tokens: TokenExchangeResult,
 ) -> AppResult<ConnectedAccountData> {
-    let pages_data = get_json_checked(
+    // Instagram Login tokens act on the Instagram professional account itself, so the
+    // profile comes from graph.instagram.com/me. `user_id` is the professional account
+    // id the Graph and webhooks use; `id` is the app-scoped id.
+    let me = get_json_checked(
         "instagram",
-        http.get(format!("{FACEBOOK_GRAPH_URL}/me/accounts")).query(&[
+        http.get(format!("{INSTAGRAM_GRAPH_URL}/me")).query(&[
             (
                 "fields",
-                "id,name,access_token,instagram_business_account{id,username,name,profile_picture_url,followers_count}",
+                "user_id,id,username,name,account_type,profile_picture_url,followers_count",
             ),
             ("access_token", tokens.access_token.as_str()),
         ]),
     )
     .await?;
+    let (account_id, account_name, profile_image_url, follower_count, metadata) =
+        parse_instagram_login_profile(&me).ok_or_else(|| {
+            AppError::bad_request(
+                "Instagram did not return the account id. Use an Instagram Business or Creator account.",
+            )
+        })?;
 
-    if let Some(pages) = pages_data.get("data").and_then(Value::as_array) {
-        for page in pages {
-            if let Some(ig) = page.get("instagram_business_account") {
-                if let Some(ig_id) = ig.get("id").and_then(Value::as_str) {
-                    let username = ig
-                        .get("username")
-                        .and_then(Value::as_str)
-                        .filter(|s| !s.is_empty());
-                    let display = ig
-                        .get("name")
-                        .and_then(Value::as_str)
-                        .filter(|s| !s.is_empty())
-                        .or(username)
-                        .unwrap_or(ig_id)
-                        .to_string();
-                    let picture = ig
-                        .get("profile_picture_url")
-                        .and_then(Value::as_str)
-                        .map(str::to_string);
-                    let followers = ig
-                        .get("followers_count")
-                        .and_then(Value::as_i64)
-                        .and_then(|v| i32::try_from(v).ok())
-                        .unwrap_or(0);
-                    let page_token = page
-                        .get("access_token")
-                        .and_then(Value::as_str)
-                        .filter(|s| !s.is_empty())
-                        .unwrap_or(&tokens.access_token)
-                        .to_string();
-                    let page_id = page.get("id").and_then(Value::as_str).unwrap_or_default();
+    Ok(ConnectedAccountData {
+        account_id,
+        account_name,
+        access_token: tokens.access_token,
+        refresh_token: tokens.refresh_token,
+        token_expires_at: tokens.expires_at,
+        profile_image_url,
+        follower_count,
+        metadata,
+    })
+}
 
-                    return Ok(ConnectedAccountData {
-                        account_id: ig_id.to_string(),
-                        account_name: display,
-                        access_token: page_token,
-                        refresh_token: tokens.refresh_token,
-                        token_expires_at: tokens.expires_at,
-                        profile_image_url: picture,
-                        follower_count: followers,
-                        metadata: json!({
-                            "connectedVia": "facebook_page",
-                            "pageId": page_id,
-                            "username": username.unwrap_or_default(),
-                            "userAccessToken": tokens.access_token,
-                        }),
-                    });
-                }
-            }
-        }
-    }
-
-    Err(AppError::bad_request(
-        "No Instagram Business or Creator account linked to your Facebook Pages was found.",
+/// Parses `graph.instagram.com/me` into (account id, display name, picture,
+/// followers, metadata). `None` when the response carries no id at all.
+fn parse_instagram_login_profile(
+    me: &Value,
+) -> Option<(String, String, Option<String>, i32, Value)> {
+    let str_field = |k: &str| {
+        me.get(k)
+            .and_then(|v| {
+                v.as_str()
+                    .map(str::to_string)
+                    .or_else(|| v.as_i64().map(|n| n.to_string()))
+            })
+            .filter(|s| !s.is_empty())
+    };
+    let account_id = str_field("user_id").or_else(|| str_field("id"))?;
+    let username = str_field("username");
+    let account_name = str_field("name")
+        .or_else(|| username.clone())
+        .unwrap_or_else(|| account_id.clone());
+    let followers = me
+        .get("followers_count")
+        .and_then(Value::as_i64)
+        .and_then(|v| i32::try_from(v).ok())
+        .unwrap_or(0);
+    Some((
+        account_id,
+        account_name,
+        str_field("profile_picture_url"),
+        followers,
+        json!({
+            "connectedVia": "instagram_login",
+            "username": username.unwrap_or_default(),
+            "accountType": str_field("account_type"),
+            "appScopedId": str_field("id"),
+        }),
     ))
 }
 
@@ -2601,6 +2924,59 @@ mod tests {
     }
 
     #[test]
+    fn parses_instagram_login_profile_and_prefers_professional_user_id() {
+        let me = json!({
+            "user_id": "17841400000000001",
+            "id": "26000000000000001",
+            "username": "soocify",
+            "name": "Soocify",
+            "account_type": "BUSINESS",
+            "profile_picture_url": "https://cdn.example/p.jpg",
+            "followers_count": 42
+        });
+        let (id, name, pic, followers, meta) = parse_instagram_login_profile(&me).unwrap();
+        assert_eq!(id, "17841400000000001");
+        assert_eq!(name, "Soocify");
+        assert_eq!(pic.as_deref(), Some("https://cdn.example/p.jpg"));
+        assert_eq!(followers, 42);
+        assert_eq!(meta["connectedVia"], "instagram_login");
+        assert_eq!(meta["username"], "soocify");
+
+        let (id, name, ..) =
+            parse_instagram_login_profile(&json!({"id": 99, "username": "u"})).unwrap();
+        assert_eq!((id.as_str(), name.as_str()), ("99", "u"));
+        assert!(parse_instagram_login_profile(&json!({"username": "x"})).is_none());
+    }
+
+    #[test]
+    fn instagram_authorize_url_requests_only_instagram_business_scopes() {
+        let url = build_authorize_url(
+            "instagram",
+            "ig-app-id",
+            "https://api.example.com/api/v1/social-accounts/instagram/callback",
+            "signed.state",
+            None,
+            None,
+        )
+        .unwrap();
+        assert!(url.starts_with("https://www.instagram.com/oauth/authorize?"));
+        assert!(url.contains("instagram_business_manage_comments"));
+        assert!(!url.contains("instagram_manage_comments"));
+        assert!(!url.contains("pages_show_list"));
+    }
+
+    #[test]
+    fn parses_instagram_wrapped_token_response() {
+        let ok = parse_token_response(
+            "instagram",
+            reqwest::StatusCode::OK,
+            r#"{"data":[{"access_token":"IGAA-short","user_id":"1784","permissions":"instagram_business_basic"}]}"#,
+        )
+        .unwrap();
+        assert_eq!(ok.access_token, "IGAA-short");
+    }
+
+    #[test]
     fn build_authorize_url_generates_valid_urls_for_all_oauth_platforms() {
         let redirect = "https://api.example.com/api/v1/social-accounts/cb";
         let state = "signed.state";
@@ -2608,7 +2984,7 @@ mod tests {
 
         let cases: &[(&str, &str, Option<&str>, Option<&str>)] = &[
             ("facebook", "www.facebook.com", None, None),
-            ("instagram", "www.facebook.com", None, None),
+            ("instagram", "www.instagram.com", None, None),
             ("threads", "threads.net", None, None),
             ("twitter", "x.com", Some(challenge.as_str()), None),
             ("x", "x.com", Some(challenge.as_str()), None),
@@ -2763,5 +3139,34 @@ mod tests {
         let _merged: Router<AppState> = Router::new()
             .merge(crate::modules::social_accounts::router())
             .merge(oauth_router());
+    }
+
+    #[test]
+    fn parse_instagram_business_account_extracts_linked_account() {
+        let payload = json!({
+            "id": "123456",
+            "instagram_business_account": {
+                "id": "17841400001",
+                "username": "acme_ig",
+                "name": "Acme Official",
+                "profile_picture_url": "https://cdn.example.com/ig.jpg",
+                "followers_count": 4200
+            }
+        });
+        let entry = parse_instagram_business_account("123456", "Acme Page", &payload)
+            .expect("should parse linked instagram account");
+        assert_eq!(entry.page_id, "123456");
+        assert_eq!(entry.page_name, "Acme Page");
+        assert_eq!(entry.instagram_id, "17841400001");
+        assert_eq!(entry.username, "acme_ig");
+        assert_eq!(entry.name, "Acme Official");
+        assert_eq!(
+            entry.profile_image_url.as_deref(),
+            Some("https://cdn.example.com/ig.jpg")
+        );
+        assert_eq!(entry.follower_count, 4200);
+
+        let without_ig = json!({ "id": "123456" });
+        assert!(parse_instagram_business_account("123456", "Acme Page", &without_ig).is_none());
     }
 }
