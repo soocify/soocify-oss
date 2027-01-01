@@ -2000,18 +2000,24 @@ class ApiService implements Pick<AxiosInstance, 'get' | 'post' | 'put' | 'delete
 
     if (mode.direct && isMedia) {
       const signed: any = (await this.api.post('/media/upload-url', { fileName: name, mimeType, sizeBytes: file.size })).data;
-      await axios.put(signed.uploadUrl, file, {
-        headers: signed.headers || { 'Content-Type': mimeType },
-        onUploadProgress: progress,
-        timeout: 0,
-      });
-      return this.api.post('/media/confirm', { key: signed.key, name, collection: collection || undefined });
+      try {
+        await axios.put(signed.uploadUrl, file, {
+          headers: signed.headers || { 'Content-Type': mimeType },
+          onUploadProgress: progress,
+          timeout: 0,
+        });
+        return this.api.post('/media/confirm', { key: signed.key, name, collection: collection || undefined });
+      } catch (err: any) {
+        // Direct PUT can be blocked by bucket CORS (e.g. localhost against a prod bucket);
+        // fall back to uploading through our server when within its limit.
+        if (err?.response || file.size > mode.maxProxyBytes) throw err;
+      }
     }
 
     const formData = new FormData();
     if (collection) formData.append('collection', collection);
     formData.append('file', file, name);
-    const route = !mode.direct && file.size > 95 * 1024 * 1024 ? '/media/upload-large' : '/media/upload';
+    const route = file.size > 95 * 1024 * 1024 ? '/media/upload-large' : '/media/upload';
     return this.api.post(route, formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
       timeout: 0,
