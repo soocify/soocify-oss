@@ -264,3 +264,57 @@ pub async fn list_actions(
     .fetch_all(pool)
     .await?)
 }
+
+// ---- boosting a published post (Meta) ----------------------------------------------
+
+#[derive(Debug, sqlx::FromRow)]
+pub struct BoostTarget {
+    pub title: Option<String>,
+    /// The Facebook post id, if the post went out to Facebook.
+    pub platform_post_id: Option<String>,
+}
+
+/// `None` when the post is not in this workspace.
+pub async fn boost_target(
+    pool: &PgPool,
+    organization_id: Uuid,
+    post_id: Uuid,
+) -> AppResult<Option<BoostTarget>> {
+    Ok(sqlx::query_as::<_, BoostTarget>(
+        "SELECT p.title,
+                (SELECT pp.platform_post_id
+                   FROM post_platforms pp
+                   JOIN social_accounts sa ON sa.id = pp.social_account_id
+                  WHERE pp.post_id = p.id
+                    AND sa.organization_id = p.organization_id
+                    AND sa.platform = 'facebook'
+                    AND pp.platform_post_id IS NOT NULL
+                  LIMIT 1) AS platform_post_id
+           FROM posts p
+          WHERE p.id = $1 AND p.organization_id = $2",
+    )
+    .bind(post_id)
+    .bind(organization_id)
+    .fetch_optional(pool)
+    .await?)
+}
+
+pub async fn record_boost(
+    pool: &PgPool,
+    organization_id: Uuid,
+    post_id: Uuid,
+    boost: &Value,
+) -> AppResult<()> {
+    sqlx::query(
+        "UPDATE posts
+            SET metadata = COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('boost', $3::jsonb),
+                updated_at = NOW()
+          WHERE id = $1 AND organization_id = $2",
+    )
+    .bind(post_id)
+    .bind(organization_id)
+    .bind(boost)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
