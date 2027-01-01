@@ -342,8 +342,11 @@ pub async fn locations(
         return Err(AppError::bad_request("Search for something."));
     }
     let network = Network::parse(platform)?;
-    let (http, ctx, _) = own_account(state, organization_id, network, account_id).await?;
-    match network.search_locations(&http, &ctx, query).await? {
+    let (http, ctx, account) = own_account(state, organization_id, network, account_id).await?;
+    match network
+        .search_locations(&http, &ctx, &account.id, query)
+        .await?
+    {
         Some(rows) => Ok(json!(rows)),
         None => Err(AppError::bad_request(format!(
             "{} targets by country code (e.g. US, NP); no search is needed.",
