@@ -419,7 +419,7 @@ pub fn build_authorize_url(
                 ("response_type", "code".to_string()),
                 (
                     "scope",
-                    "pages_show_list,pages_read_engagement,pages_manage_posts,pages_manage_metadata,read_insights,public_profile".to_string(),
+                    facebook_scopes(),
                 ),
             ],
         ),
@@ -2483,6 +2483,23 @@ fn redact_metadata_secrets(metadata: &mut Option<Value>) {
 // ---------------------------------------------------------------------------
 // Unit Tests
 // ---------------------------------------------------------------------------
+
+/// Facebook Page scopes, plus the Marketing API ones when `META_ADS_ENABLED` is on.
+/// Off by default: asking for permissions Meta has not approved for the app breaks
+/// the Facebook sign-in for everyone who is not an app tester.
+fn facebook_scopes() -> String {
+    let mut scopes = String::from(
+        "pages_show_list,pages_read_engagement,pages_manage_posts,pages_manage_metadata,read_insights,public_profile",
+    );
+    let ads = std::env::var("META_ADS_ENABLED").unwrap_or_default();
+    if matches!(
+        ads.trim().to_ascii_lowercase().as_str(),
+        "1" | "true" | "yes"
+    ) {
+        scopes.push_str(",ads_read,ads_management");
+    }
+    scopes
+}
 
 #[cfg(test)]
 mod tests {
