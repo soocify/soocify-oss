@@ -12,6 +12,12 @@ use super::types::{
 
 pub const FACEBOOK_GRAPH_URL: &str = "https://graph.facebook.com/v21.0";
 pub const INSTAGRAM_GRAPH_URL: &str = "https://graph.instagram.com/v21.0";
+/// Instagram Login: short-lived token exchange (form POST).
+pub const INSTAGRAM_TOKEN_URL: &str = "https://api.instagram.com/oauth/access_token";
+/// Instagram Login: short-lived -> long-lived exchange (`ig_exchange_token`).
+pub const INSTAGRAM_LONG_LIVED_TOKEN_URL: &str = "https://graph.instagram.com/access_token";
+/// Instagram Login: long-lived token refresh (`ig_refresh_token`).
+pub const INSTAGRAM_REFRESH_TOKEN_URL: &str = "https://graph.instagram.com/refresh_access_token";
 pub const THREADS_GRAPH_URL: &str = "https://graph.threads.net/v1.0";
 pub const THREADS_OAUTH_URL: &str = "https://graph.threads.net";
 
@@ -1302,6 +1308,47 @@ pub async fn refresh_threads_token(
         .get("access_token")
         .and_then(Value::as_str)
         .ok_or_else(|| AppError::bad_request("Threads token refresh did not return access_token"))?
+        .to_string();
+    let expires_in = data
+        .get("expires_in")
+        .and_then(Value::as_i64)
+        .unwrap_or(60 * 86_400);
+
+    Ok(TokenRefreshOutcome {
+        access_token: new_token,
+        refresh_token: None,
+        expires_at: Some(Utc::now() + chrono::Duration::seconds(expires_in)),
+        metadata_patch: None,
+    })
+}
+
+/// Refreshes a long-lived Instagram Login token for another 60 days. Accounts connected
+/// through a Facebook Page use the Page token instead and have nothing to refresh here.
+pub async fn refresh_instagram_token(
+    client: &reqwest::Client,
+    account: &AccountCredentials,
+) -> AppResult<TokenRefreshOutcome> {
+    if account.meta_str("connectedVia") == Some("facebook_page") {
+        return Err(AppError::bad_request(
+            "Instagram accounts connected through a Facebook Page refresh with the Page; reconnect the Facebook Page.",
+        ));
+    }
+    let token = account.require_access_token()?;
+    let resp = client
+        .get(INSTAGRAM_REFRESH_TOKEN_URL)
+        .query(&[("grant_type", "ig_refresh_token"), ("access_token", token)])
+        .send()
+        .await
+        .map_err(|e| AppError::bad_request(format!("Instagram token refresh failed: {e}")))?;
+    let data = parse_graph_response("Instagram", resp).await?;
+
+    let new_token = data
+        .get("access_token")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| {
+            AppError::bad_request("Instagram token refresh did not return access_token")
+        })?
         .to_string();
     let expires_in = data
         .get("expires_in")
