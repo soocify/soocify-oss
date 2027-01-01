@@ -4,6 +4,8 @@ import { handleApiError, logError } from '@/utils/errorHandler';
 import { requestDeduplicator } from '@/utils/requestDeduplicator';
 import { toast } from '@/utils/toast';
 import { LIVE_KEYS, cachedResponse } from '@/lib/liveQueries';
+import { getApiUrl } from '@/lib/server';
+import { createAppTransportAdapter } from '@/lib/tauriTransport';
 
 // API Response type from backend
 interface ApiResponse<T = any> {
@@ -25,7 +27,7 @@ const SKIP_SUCCESS_TOAST_ENDPOINTS = [
   '/auth/check-slug',
 ];
 
-export const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://dev.soocify.com/api/v1';
+export const API_URL = getApiUrl();
 
 class ApiService implements Pick<AxiosInstance, 'get' | 'post' | 'put' | 'delete' | 'patch' | 'request' | 'head' | 'options'> {
   private api: AxiosInstance;
@@ -48,6 +50,8 @@ class ApiService implements Pick<AxiosInstance, 'get' | 'post' | 'put' | 'delete
         'Content-Type': 'application/json',
       },
     });
+    const defaultAdapter = axios.getAdapter(this.api.defaults.adapter);
+    this.api.defaults.adapter = createAppTransportAdapter(defaultAdapter);
 
     // Initialize HTTP methods after api is created
     this.get = this.api.get.bind(this.api);
@@ -62,6 +66,7 @@ class ApiService implements Pick<AxiosInstance, 'get' | 'post' | 'put' | 'delete
     // Request interceptor to add auth token and client info
     this.api.interceptors.request.use(
       (config) => {
+        config.baseURL = getApiUrl();
         // First try to get token from localStorage
         let token = getSession();
 
@@ -1727,7 +1732,7 @@ class ApiService implements Pick<AxiosInstance, 'get' | 'post' | 'put' | 'delete
     mode?: 'personal' | 'community',
     handle?: string,
   ) {
-    return this.api.get(`/social-accounts/${platform}/oauth-url`, {
+    return this.api.get(`/social-accounts/${platform}/auth-url`, {
       params: {
         organizationId,
         clientId,

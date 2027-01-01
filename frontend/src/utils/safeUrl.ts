@@ -1,3 +1,5 @@
+import { getApiUrl } from '@/lib/server';
+
 /**
  * URL validation helpers for safely handling external links, postMessage origins,
  * iframe embeds, and post-login redirects.
@@ -72,7 +74,7 @@ export function isAllowedOAuthOrigin(origin: string): boolean {
   if (!origin || typeof window === 'undefined') return false;
   const allowed = new Set<string>([window.location.origin]);
   try {
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || '';
+    const apiUrl = getApiUrl();
     if (apiUrl) allowed.add(new URL(apiUrl).origin);
   } catch {
     // ignore invalid env

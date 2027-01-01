@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import api from '@/services/api';
 import toast from '@/utils/toast';
 import { Alert, Button, SegmentedControl, Spinner, Switch, cn } from '@/components/ui';
+import { isNativeApp } from '@/lib/server';
 import { downloadBlob, errorText, formatBytes, saveToLibrary } from './shared';
 
 type Phase = 'setup' | 'countdown' | 'recording' | 'paused' | 'done';
@@ -231,6 +232,9 @@ export function ScreenRecorder({ onEditTranscript }: { onEditTranscript: (url: s
   const mmss = `${String(Math.floor(elapsed / 60)).padStart(2, '0')}:${String(elapsed % 60).padStart(2, '0')}`;
 
   if (!supported) {
+    if (isNativeApp()) {
+      return <NativeDesktopScreenRecorder onEditTranscript={onEditTranscript} />;
+    }
     return (
       <Alert tone="warning" title="Screen recording isn't available in this browser">
         Use a desktop version of Chrome, Edge, Firefox or Safari. Phones and tablets can&apos;t record the screen from a web page.
@@ -376,6 +380,207 @@ function Option({ label, hint, children }: { label: string; hint: string; childr
         <p className="text-[11px] text-muted">{hint}</p>
       </div>
       {children}
+    </div>
+  );
+}
+
+interface NativeRecordingPayload {
+  file_name: string;
+  mime_type: string;
+  size_bytes: number;
+  base64: string;
+}
+
+function base64ToBlob(b64: string, mimeType: string): Blob {
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new Blob([bytes], { type: mimeType });
+}
+
+function NativeDesktopScreenRecorder({
+  onEditTranscript,
+}: {
+  onEditTranscript: (url: string) => void;
+}) {
+  const [includeAudio, setIncludeAudio] = useState(true);
+  const [recording, setRecording] = useState(false);
+  const [stopping, setStopping] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState<string | null>(null);
+  const [savedUrl, setSavedUrl] = useState<string | null>(null);
+  const [result, setResult] = useState<{
+    blob: Blob;
+    url: string;
+    fileName: string;
+    sizeBytes: number;
+  } | null>(null);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) window.clearInterval(timerRef.current);
+      if (result) URL.revokeObjectURL(result.url);
+    };
+  }, [result]);
+
+  const invoke = () => {
+    const win = window as unknown as {
+      __TAURI__?: {
+        core?: { invoke: <T = unknown>(cmd: string, args?: Record<string, unknown>) => Promise<T> };
+      };
+    };
+    return win.__TAURI__?.core?.invoke;
+  };
+
+  const start = async () => {
+    const call = invoke();
+    if (!call) return;
+    setError(null);
+    setSavedUrl(null);
+    try {
+      await call('start_screen_recording', { includeAudio });
+      setElapsed(0);
+      setRecording(true);
+      timerRef.current = window.setInterval(() => setElapsed((n) => n + 1), 1000);
+    } catch (err) {
+      setError(errorText(err, 'Could not start native screen recording.'));
+    }
+  };
+
+  const stop = async () => {
+    const call = invoke();
+    if (!call) return;
+    if (timerRef.current) {
+      window.clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    setStopping(true);
+    setError(null);
+    try {
+      const payload = await call<NativeRecordingPayload>('stop_screen_recording');
+      const blob = base64ToBlob(payload.base64, payload.mime_type);
+      const url = URL.createObjectURL(blob);
+      setResult({
+        blob,
+        url,
+        fileName: payload.file_name,
+        sizeBytes: payload.size_bytes,
+      });
+      setRecording(false);
+    } catch (err) {
+      setRecording(false);
+      setError(errorText(err, 'Could not finish screen recording.'));
+    } finally {
+      setStopping(false);
+    }
+  };
+
+  const save = async () => {
+    if (!result) return;
+    setSaving('Uploading to Media Library…');
+    try {
+      const uploadedUrl = await saveToLibrary(result.blob, result.fileName, 'Recordings');
+      setSavedUrl(uploadedUrl);
+      toast.success('Recording saved to your library (Recordings)');
+    } catch (err) {
+      toast.error(errorText(err, 'Could not save recording to library.'));
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  const reset = () => {
+    if (result) URL.revokeObjectURL(result.url);
+    setResult(null);
+    setSavedUrl(null);
+    setError(null);
+  };
+
+  const mmss = `${String(Math.floor(elapsed / 60)).padStart(2, '0')}:${String(elapsed % 60).padStart(2, '0')}`;
+
+  return (
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-[14px] border border-border bg-black">
+        {result ? (
+          <video src={result.url} controls className="h-full w-full" />
+        ) : (
+          <div className="flex flex-col items-center gap-2 p-6 text-center text-white/80">
+            <span className="text-5xl">{recording ? '🔴' : '⏺'}</span>
+            <p className="text-sm">
+              {recording
+                ? `Recording your desktop (${mmss})…`
+                : 'Native desktop screen recorder. Captures your display straight into Media Studio.'}
+            </p>
+          </div>
+        )}
+        {recording && (
+          <div className="absolute left-3 top-3 flex items-center gap-2 rounded-full bg-black/75 px-3 py-1 text-sm font-medium text-white">
+            <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-red-500" />
+            Recording · {mmss}
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-4 rounded-[14px] border border-border bg-surface p-4">
+        {error && (
+          <Alert tone="danger" onClose={() => setError(null)}>
+            {error}
+          </Alert>
+        )}
+
+        {!recording && !result && (
+          <>
+            <Option label="Microphone audio" hint="Capture default microphone with the screen">
+              <Switch checked={includeAudio} onChange={setIncludeAudio} />
+            </Option>
+            <Button variant="primary" size="lg" onClick={() => void start()}>
+              Start native recording
+            </Button>
+          </>
+        )}
+
+        {recording && (
+          <Button variant="danger" size="lg" disabled={stopping} onClick={() => void stop()}>
+            {stopping ? (
+              <span className="inline-flex items-center gap-2">
+                <Spinner className="h-3.5 w-3.5" /> Finalizing…
+              </span>
+            ) : (
+              'Stop recording'
+            )}
+          </Button>
+        )}
+
+        {result && !recording && (
+          <>
+            <div className="text-xs text-text-muted">
+              {result.fileName} · {formatBytes(result.sizeBytes)}
+            </div>
+            {savedUrl ? (
+              <div className="flex flex-col gap-2">
+                <Alert tone="success">Saved to Media Library (Recordings).</Alert>
+                <Button variant="primary" onClick={() => onEditTranscript(savedUrl)}>
+                  Open in Transcript Editor
+                </Button>
+              </div>
+            ) : (
+              <Button variant="primary" disabled={Boolean(saving)} onClick={() => void save()}>
+                {saving || 'Save to Media Library'}
+              </Button>
+            )}
+            <div className="grid grid-cols-2 gap-2">
+              <Button onClick={() => downloadBlob(result.blob, result.fileName)}>Download</Button>
+              <Button variant="ghost" onClick={reset}>
+                New recording
+              </Button>
+            </div>
+          </>
+        )}
+      </div>
     </div>
   );
 }

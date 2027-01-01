@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { Providers } from "./providers";
 import { ServiceWorkerRegistration } from "@/components/ServiceWorkerRegistration";
+import { NativeAppBridge } from "@/components/auth/NativeAppBridge";
 import { GoogleAnalytics } from "@/components/GoogleAnalytics";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { ORGANIZATION_SCHEMA, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL, ogImage } from "@/lib/seo";
@@ -79,6 +80,7 @@ export default function RootLayout({
         <Providers>
           <GoogleAnalytics />
           <ServiceWorkerRegistration />
+          <NativeAppBridge />
           {children}
         </Providers>
       </body>
